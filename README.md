@@ -134,7 +134,7 @@ como admin. Se o site estiver fora, ele tenta o raw do GitHub.
 O site (repo `friasdev`, na Vercel) não guarda cópia dos scripts: o `vercel.json` de lá reescreve
 `/setup` (vindo do PowerShell) e `/setup.ps1` para o `install.ps1` deste repo, e `/setup/frias-setup.ps1`
 para o `frias-setup.ps1`, direto do `raw.githubusercontent.com`. Ou seja: **push na `main` daqui já está no ar**
-(o raw do GitHub guarda cache de até 5 minutos). Sempre rode `.uild.ps1` e comite o `frias-setup.ps1` junto.
+(o raw do GitHub guarda cache de até 5 minutos). Sempre rode `.\build.ps1` e comite o `frias-setup.ps1` junto.
 
 ## O que não tem desfazer
 
