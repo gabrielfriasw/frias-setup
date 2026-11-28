@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 
 $urls = @(
     'https://frias.dev/setup/frias-setup.ps1',
-    'https://raw.githubusercontent.com/gabrielfriasw/friasdev/main/setup/frias-setup.ps1'
+    'https://raw.githubusercontent.com/gabrielfriasw/frias-setup/main/frias-setup.ps1'
 )
 $dir = Join-Path $env:TEMP 'FriasSetup'
 New-Item -ItemType Directory -Path $dir -Force | Out-Null

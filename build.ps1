@@ -1,4 +1,4 @@
-# Junta setup/src/*.ps1 (em ordem) num único setup/frias-setup.ps1 com BOM,
+# Junta src/*.ps1 (em ordem) num único frias-setup.ps1 com BOM,
 # para rodar com -File ou ser baixado pelo install.ps1.
 param([string]$Version = (Get-Date -Format 'yyyy.MM.dd'))
 

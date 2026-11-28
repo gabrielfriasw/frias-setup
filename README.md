@@ -129,7 +129,12 @@ Uma linha em `src/21-app-data.ps1`. Confira o ID com `winget show --id <ID> -e` 
 `irm frias.dev/setup | iex` precisa que `https://frias.dev/setup` devolva o **`install.ps1`** como texto
 (`text/plain; charset=utf-8`), e que `https://frias.dev/setup/frias-setup.ps1` devolva o script completo.
 O bootstrap baixa o script como bytes (para não estragar os acentos), salva com BOM em `%TEMP%` e abre
-como admin. Se o site estiver fora, ele tenta o raw do GitHub (só funciona com o repo público).
+como admin. Se o site estiver fora, ele tenta o raw do GitHub.
+
+O site (repo `friasdev`, na Vercel) não guarda cópia dos scripts: o `vercel.json` de lá reescreve
+`/setup` (vindo do PowerShell) e `/setup.ps1` para o `install.ps1` deste repo, e `/setup/frias-setup.ps1`
+para o `frias-setup.ps1`, direto do `raw.githubusercontent.com`. Ou seja: **push na `main` daqui já está no ar**
+(o raw do GitHub guarda cache de até 5 minutos). Sempre rode `.uild.ps1` e comite o `frias-setup.ps1` junto.
 
 ## O que não tem desfazer
 
@@ -148,4 +153,4 @@ Para trocar ou adicionar ícones: ponha o PNG em `assets/tango/16x16`, `22x22` e
 
 ## Licença
 
-MIT, veja [`LICENSE`](../LICENSE). Pode usar, mudar e redistribuir, desde que mantenha o aviso de copyright.
+MIT, veja [`LICENSE`](LICENSE). Pode usar, mudar e redistribuir, desde que mantenha o aviso de copyright.
