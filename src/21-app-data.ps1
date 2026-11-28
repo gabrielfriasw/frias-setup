@@ -1,4 +1,4 @@
-# Catálogo de apps. Base: catálogo do WinUtil (Chris Titus Tech, licença MIT) + extras do Frias.dev.
+﻿# Catálogo de apps. Base: catálogo do WinUtil (Chris Titus Tech, licença MIT) + extras do Frias.dev.
 # Colunas: winget | nome | categoria | foss | choco | ícone | descrição pt-BR | descrição en
 function Get-FriasAppTable {
 @'
@@ -37,6 +37,12 @@ Vencord.Vesktop | Vesktop | communication | 1 |  | vesktop.dev | Cliente do Disc
 Rakuten.Viber | Viber | communication | 0 | viber | viber.com | Mensagens e chamadas gratuitas com criptografia. | Free encrypted messages and calls.
 9NKSQGP7F2NH | WhatsApp | communication | 0 |  | whatsapp.com | WhatsApp no PC, com conversas, chamadas de voz e vídeo. | WhatsApp on your PC, with chats and voice and video calls.
 Zoom.Zoom | Zoom | communication | 0 | zoom | zoom.us | Videochamadas e reuniões online. | Video calls and online meetings.
+Microsoft.DotNet.SDK.10 | .NET SDK 10 | development | 1 | dotnet-sdk | dotnet.microsoft.com | Kit para criar e compilar apps .NET 10 (C#, F#), a versão LTS atual. | Kit to build and compile .NET 10 apps (C#, F#), the current LTS.
+EclipseAdoptium.Temurin.21.JDK | Eclipse Temurin 21 | development | 1 | temurin21 | adoptium.net | JDK 21 gratuito e open source da Eclipse, para Java e Kotlin. | Free, open-source JDK 21 from Eclipse, for Java and Kotlin.
+DenoLand.Deno | Deno | development | 1 | deno | deno.com | Runtime de JavaScript e TypeScript com segurança e ferramentas embutidas. | JavaScript and TypeScript runtime with built-in security and tooling.
+PHP.PHP.8.4 | PHP 8.4 | development | 1 | php | php.net | Linguagem PHP para rodar e testar projetos web localmente. | The PHP language to run and test web projects locally.
+LLVM.LLVM | LLVM (Clang) | development | 1 | llvm | llvm.org | Compilador Clang e ferramentas para C e C++. | Clang compiler and tools for C and C++.
+MSYS2.MSYS2 | MSYS2 | development | 1 | msys2 | msys2.org | Ambiente com GCC, make e pacotes Unix para compilar C e C++ no Windows. | Environment with GCC, make and Unix packages to build C and C++ on Windows.
 Microsoft.DotNet.SDK.9 | .NET SDK 9 | development | 1 | dotnet-9.0-sdk | dotnet.microsoft.com | Kit para criar e compilar apps .NET 9 (C#, F#). | Kit to build and compile .NET 9 apps (C#, F#).
 Amazon.Corretto.21.JDK | Amazon Corretto 21 | development | 1 | corretto21jdk | aws.amazon.com | JDK gratuito da Amazon para Java 21 (LTS). | Amazon's free JDK for Java 21 (LTS).
 Amazon.Corretto.25.JDK | Amazon Corretto 25 | development | 1 | corretto25jdk | aws.amazon.com | JDK gratuito da Amazon para Java 25 (LTS). | Amazon's free JDK for Java 25 (LTS).
@@ -154,6 +160,20 @@ Microsoft.Sysinternals.ProcessMonitor | Process Monitor | microsoft | 0 | procmo
 Microsoft.Sysinternals.PsTools | PsTools | microsoft | 0 | pstools |  | Ferramentas de linha de comando para administrar PCs locais e remotos. | Command-line tools to manage local and remote PCs.
 Microsoft.Sysinternals.RDCMan | RDCMan | microsoft | 0 | rdcman |  | Gerencia várias conexões de área de trabalho remota. | Manages many remote desktop connections.
 Microsoft.Sysinternals.TCPView | TCPView | microsoft | 0 | TcpView |  | Lista em tempo real as conexões de rede de cada programa. | Lists every program's network connections in real time.
+Microsoft.VCRedist.2005.x86 | Visual C++ 2005 (32 bits) | microsoft | 0 | vcredist2005 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.VCRedist.2005.x64 | Visual C++ 2005 (64 bits) | microsoft | 0 | vcredist2005 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.VCRedist.2008.x86 | Visual C++ 2008 (32 bits) | microsoft | 0 | vcredist2008 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.VCRedist.2008.x64 | Visual C++ 2008 (64 bits) | microsoft | 0 | vcredist2008 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.VCRedist.2010.x86 | Visual C++ 2010 (32 bits) | microsoft | 0 | vcredist2010 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.VCRedist.2010.x64 | Visual C++ 2010 (64 bits) | microsoft | 0 | vcredist2010 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.VCRedist.2012.x86 | Visual C++ 2012 (32 bits) | microsoft | 0 | vcredist2012 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.VCRedist.2012.x64 | Visual C++ 2012 (64 bits) | microsoft | 0 | vcredist2012 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.VCRedist.2013.x86 | Visual C++ 2013 (32 bits) | microsoft | 0 | vcredist2013 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.VCRedist.2013.x64 | Visual C++ 2013 (64 bits) | microsoft | 0 | vcredist2013 |  | Bibliotecas antigas do Visual C++ que jogos e programas mais velhos ainda pedem. | Older Visual C++ libraries that older games and programs still ask for.
+Microsoft.DirectX | DirectX (runtime antigo) | microsoft | 0 | directx | microsoft.com | Arquivos do DirectX 9/10 (d3dx9, xinput1_3) que jogos antigos procuram. | DirectX 9/10 files (d3dx9, xinput1_3) that older games look for.
+Microsoft.XNARedist | XNA Framework 4.0 | microsoft | 0 | xna | microsoft.com | Necessário para jogos indie feitos em XNA (Terraria, Stardew antigo e outros). | Needed by indie games built on XNA (Terraria, older Stardew and others).
+CreativeTechnology.OpenAL | OpenAL | microsoft | 0 | openal | openal.org | Biblioteca de áudio 3D que alguns jogos exigem para ter som. | 3D audio library some games need to play sound.
+Nvidia.PhysX | NVIDIA PhysX | games | 0 | physx.legacy | nvidia.com | Física da NVIDIA que alguns jogos antigos exigem para abrir. | NVIDIA physics that some older games need to start.
 Microsoft.VCRedist.2015+.x86 | Visual C++ 2015-2022 (32 bits) | microsoft | 0 | vcredist2015 |  | Bibliotecas do Visual C++ que muitos programas e jogos 32 bits exigem. | Visual C++ libraries that many 32-bit programs and games need.
 Microsoft.VCRedist.2015+.x64 | Visual C++ 2015-2022 (64 bits) | microsoft | 0 | vcredist2015 |  | Bibliotecas do Visual C++ que muitos programas e jogos 64 bits exigem. | Visual C++ libraries that many 64-bit programs and games need.
 Microsoft.WindowsTerminal | Windows Terminal | microsoft | 1 | microsoft-windows-terminal | url:https://raw.githubusercontent.com/microsoft/terminal/main/res/terminal/images/Square44x44Logo.targetsize-96.png | Terminal moderno com abas para PowerShell, CMD e WSL. | Modern tabbed terminal for PowerShell, CMD and WSL.

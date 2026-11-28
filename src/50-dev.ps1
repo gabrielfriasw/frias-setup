@@ -1,4 +1,4 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # Perfil de dev: .wslconfig, exclusões do Defender, disco do Docker e limpeza
 # de caches (npm, go, pnpm, Docker, temporários, shaders da GPU).
 # ---------------------------------------------------------------------------
@@ -71,14 +71,53 @@ function Set-FriasWslConfig {
     }
 }
 
+# ------------------------------------------------------------- linguagens --
+# Cada linguagem traz os apps dela, as limpezas de cache dela e as pastas de
+# cache que valem tirar da varredura do antivírus. O perfil "Programação" só
+# marca o básico (Git, editor, terminal); o resto vem do que a pessoa escolher.
+
+function Get-FriasDevStacks {
+    $u = $env:USERPROFILE; $l = $env:LOCALAPPDATA; $a = $env:APPDATA
+    @(
+        [pscustomobject]@{ Id = 'js'; Name = 'JavaScript / TypeScript'; Cmds = @('node', 'deno', 'bun')
+            Apps = @('OpenJS.NodeJS.LTS', 'pnpm.pnpm'); Folders = @((Join-Path $l 'npm-cache'), (Join-Path $a 'npm'), (Join-Path $l 'pnpm'), (Join-Path $l 'Yarn')) }
+        [pscustomobject]@{ Id = 'python'; Name = 'Python'; Cmds = @('python', 'py', 'uv')
+            Apps = @('Python.Python.3.14', 'astral-sh.uv'); Folders = @((Join-Path $l 'pip'), (Join-Path $l 'uv')) }
+        [pscustomobject]@{ Id = 'go'; Name = 'Go'; Cmds = @('go')
+            Apps = @('GoLang.Go'); Folders = @((Join-Path $l 'go-build'), (Join-Path $u 'go')) }
+        [pscustomobject]@{ Id = 'rust'; Name = 'Rust'; Cmds = @('cargo', 'rustup')
+            Apps = @('Rustlang.Rustup'); Folders = @((Join-Path $u '.cargo'), (Join-Path $u '.rustup')) }
+        [pscustomobject]@{ Id = 'java'; Name = 'Java / Kotlin'; Cmds = @('java')
+            Apps = @('EclipseAdoptium.Temurin.21.JDK', 'JetBrains.Toolbox'); Folders = @((Join-Path $u '.gradle'), (Join-Path $u '.m2')) }
+        [pscustomobject]@{ Id = 'dotnet'; Name = 'C# / .NET'; Cmds = @('dotnet')
+            Apps = @('Microsoft.DotNet.SDK.10'); Folders = @((Join-Path $u '.nuget')) }
+        [pscustomobject]@{ Id = 'cpp'; Name = 'C / C++'; Cmds = @('clang', 'gcc', 'cl')
+            Apps = @('LLVM.LLVM', 'Kitware.CMake'); Folders = @() }
+        [pscustomobject]@{ Id = 'php'; Name = 'PHP'; Cmds = @('php')
+            Apps = @('PHP.PHP.8.4'); Folders = @((Join-Path $l 'Composer')) }
+        [pscustomobject]@{ Id = 'ruby'; Name = 'Ruby'; Cmds = @('ruby')
+            Apps = @('RubyInstallerTeam.Ruby.4.0'); Folders = @() }
+        [pscustomobject]@{ Id = 'android'; Name = 'Android'; Cmds = @('adb')
+            Apps = @('Google.AndroidStudio'); Folders = @((Join-Path $u '.gradle'), (Join-Path $u '.android')) }
+        [pscustomobject]@{ Id = 'games'; Name = 'Jogos (Unity, Godot)'; Cmds = @()
+            Apps = @('Unity.UnityHub', 'GodotEngine.GodotEngine'); Folders = @() }
+        [pscustomobject]@{ Id = 'containers'; Name = 'Docker e WSL'; Cmds = @('docker')
+            Apps = @('Docker.DockerDesktop'); Folders = @((Join-Path $l 'Docker\wsl')) }
+    ) | ForEach-Object { $_.Name = T $_.Name; $_ }
+}
+
+# Linguagens que já parecem instaladas (pelo comando no PATH)
+function Get-FriasDevDetected {
+    @(foreach ($s in Get-FriasDevStacks) {
+            foreach ($c in $s.Cmds) { if (Get-Command "$c.exe" -ErrorAction SilentlyContinue) { $s.Id; break } }
+        })
+}
 function Get-FriasDefenderSuggestions {
+    param([string[]]$Stacks)
     $s = New-Object System.Collections.Generic.List[string]
-    foreach ($p in @(
-            (Join-Path $env:LOCALAPPDATA 'npm-cache'), (Join-Path $env:APPDATA 'npm'),
-            (Join-Path $env:LOCALAPPDATA 'pnpm'), (Join-Path $env:LOCALAPPDATA 'go-build'),
-            (Join-Path $env:USERPROFILE 'go'), (Join-Path $env:USERPROFILE '.cargo'),
-            (Join-Path $env:LOCALAPPDATA 'Docker\wsl'), (Join-Path $env:USERPROFILE 'source\repos'),
-            (Join-Path $env:USERPROFILE 'dev'), (Join-Path $env:USERPROFILE 'projects'))) {
+    $paths = @((Join-Path $env:USERPROFILE 'source\repos'), (Join-Path $env:USERPROFILE 'dev'), (Join-Path $env:USERPROFILE 'projects'))
+    foreach ($st in (Get-FriasDevStacks | Where-Object { $Stacks -contains $_.Id })) { $paths += $st.Folders }
+    foreach ($p in $paths) {
         if (Test-Path $p) { $s.Add($p) }
     }
     # discos inteiros (ex.: A:\ "workspace") ficam de fora de propósito:
@@ -171,23 +210,54 @@ function Clear-FriasFolder([string]$Path) {
 
 function Get-FriasCleanupCatalog {
     $ErrorActionPreference = 'Continue'
+    $l = $env:LOCALAPPDATA; $u = $env:USERPROFILE
     $go = (Get-Command go.exe -ErrorAction SilentlyContinue)
-    $goCache = if ($go) { (& go.exe env GOCACHE 2>$null) } else { Join-Path $env:LOCALAPPDATA 'go-build' }
-    $goMod = if ($go) { (& go.exe env GOMODCACHE 2>$null) } else { Join-Path $env:USERPROFILE 'go\pkg\mod' }
+    $goCache = if ($go) { (& go.exe env GOCACHE 2>$null) } else { Join-Path $l 'go-build' }
+    $goMod = if ($go) { (& go.exe env GOMODCACHE 2>$null) } else { Join-Path $u 'go\pkg\mod' }
+    # Stack = linguagem (Get-FriasDevStacks). Sem Stack = vale para qualquer PC.
     @(
-        [pscustomobject]@{ Id = 'temp'; Name = 'Temporários (usuário e Windows)'; Admin = $false; Profiles = @('dev', 'gamer', 'criador')
+        [pscustomobject]@{ Id = 'temp'; Name = 'Temporários (usuário e Windows)'; Admin = $false; Profiles = @('dev', 'gamer', 'criador'); Stack = @()
             Paths = @($env:TEMP, (Join-Path $env:SystemRoot 'Temp')); Cmd = $null }
-        [pscustomobject]@{ Id = 'gpu-shaders'; Name = 'Cache de shaders (NVIDIA/AMD/DirectX)'; Admin = $false; Profiles = @('gamer')
-            Paths = @((Join-Path $env:LOCALAPPDATA 'NVIDIA\DXCache'), (Join-Path $env:LOCALAPPDATA 'NVIDIA\GLCache'), (Join-Path $env:LOCALAPPDATA 'D3DSCache'), (Join-Path $env:LOCALAPPDATA 'AMD\DxCache'), (Join-Path $env:LOCALAPPDATA 'AMD\DxcCache')); Cmd = $null }
-        [pscustomobject]@{ Id = 'npm'; Name = 'Cache do npm'; Admin = $false; Profiles = @('dev')
-            Paths = @((Join-Path $env:LOCALAPPDATA 'npm-cache')); Cmd = { if (Get-Command npm -ErrorAction SilentlyContinue) { & npm cache clean --force 2>&1 | Out-Null } } }
-        [pscustomobject]@{ Id = 'pnpm'; Name = 'Store do pnpm (só pacotes sem uso)'; Admin = $false; Profiles = @('dev')
+        [pscustomobject]@{ Id = 'gpu-shaders'; Name = 'Cache de shaders (NVIDIA/AMD/DirectX)'; Admin = $false; Profiles = @('gamer'); Stack = @()
+            Paths = @((Join-Path $l 'NVIDIA\DXCache'), (Join-Path $l 'NVIDIA\GLCache'), (Join-Path $l 'D3DSCache'), (Join-Path $l 'AMD\DxCache'), (Join-Path $l 'AMD\DxcCache')); Cmd = $null }
+        [pscustomobject]@{ Id = 'recycle'; Name = 'Esvaziar a Lixeira'; Admin = $false; Profiles = @(); Stack = @()
+            Paths = @(); Cmd = { Clear-RecycleBin -Force -ErrorAction SilentlyContinue } }
+        [pscustomobject]@{ Id = 'wu-cache'; Name = 'Downloads do Windows Update'; Admin = $true; Profiles = @(); Stack = @()
+            Paths = @((Join-Path $env:SystemRoot 'SoftwareDistribution\Download')); Cmd = {
+                Stop-Service wuauserv -Force -ErrorAction SilentlyContinue
+                Clear-FriasFolder (Join-Path $env:SystemRoot 'SoftwareDistribution\Download')
+                Start-Service wuauserv -ErrorAction SilentlyContinue
+            } }
+        [pscustomobject]@{ Id = 'delivery-cache'; Name = 'Cache da Otimização de Entrega (Windows Update)'; Admin = $true; Profiles = @(); Stack = @()
+            Paths = @(); Cmd = { if (Get-Command Delete-DeliveryOptimizationCache -ErrorAction SilentlyContinue) { Delete-DeliveryOptimizationCache -Force -ErrorAction SilentlyContinue } } }
+        [pscustomobject]@{ Id = 'winsxs'; Name = 'Componentes antigos do Windows (WinSxS, demora alguns minutos)'; Admin = $true; Profiles = @(); Stack = @()
+            Paths = @(); Cmd = {
+                $r = Invoke-FriasExternal 'dism.exe' @('/Online', '/Cleanup-Image', '/StartComponentCleanup', '/NoRestart')
+                Write-FriasLog ((T 'DISM terminou (código {0})') -f $r.ExitCode) $(if ($r.ExitCode -eq 0) { 'ok' } else { 'warn' })
+            } }
+        [pscustomobject]@{ Id = 'npm'; Name = 'Cache do npm'; Admin = $false; Profiles = @(); Stack = @('js')
+            Paths = @((Join-Path $l 'npm-cache')); Cmd = { if (Get-Command npm -ErrorAction SilentlyContinue) { & npm cache clean --force 2>&1 | Out-Null } } }
+        [pscustomobject]@{ Id = 'pnpm'; Name = 'Store do pnpm (só pacotes sem uso)'; Admin = $false; Profiles = @(); Stack = @('js')
             Paths = @(); Cmd = { if (Get-Command pnpm -ErrorAction SilentlyContinue) { & pnpm store prune 2>&1 | Out-Null } } }
-        [pscustomobject]@{ Id = 'go-build'; Name = 'Cache de build do Go'; Admin = $false; Profiles = @('dev')
+        [pscustomobject]@{ Id = 'yarn'; Name = 'Cache do Yarn'; Admin = $false; Profiles = @(); Stack = @('js')
+            Paths = @((Join-Path $l 'Yarn\Cache')); Cmd = { if (Get-Command yarn -ErrorAction SilentlyContinue) { & yarn cache clean 2>&1 | Out-Null } } }
+        [pscustomobject]@{ Id = 'pip'; Name = 'Cache do pip'; Admin = $false; Profiles = @(); Stack = @('python')
+            Paths = @((Join-Path $l 'pip\Cache')); Cmd = $null }
+        [pscustomobject]@{ Id = 'uv'; Name = 'Cache do uv'; Admin = $false; Profiles = @(); Stack = @('python')
+            Paths = @((Join-Path $l 'uv\cache')); Cmd = { if (Get-Command uv -ErrorAction SilentlyContinue) { & uv cache clean 2>&1 | Out-Null } } }
+        [pscustomobject]@{ Id = 'go-build'; Name = 'Cache de build do Go'; Admin = $false; Profiles = @(); Stack = @('go')
             Paths = @($goCache); Cmd = { if (Get-Command go -ErrorAction SilentlyContinue) { & go clean -cache 2>&1 | Out-Null } } }
-        [pscustomobject]@{ Id = 'go-mod'; Name = 'Cache de módulos do Go (baixa de novo depois)'; Admin = $false; Profiles = @()
+        [pscustomobject]@{ Id = 'go-mod'; Name = 'Cache de módulos do Go (baixa de novo depois)'; Admin = $false; Profiles = @(); Stack = @('go')
             Paths = @($goMod); Cmd = { if (Get-Command go -ErrorAction SilentlyContinue) { & go clean -modcache 2>&1 | Out-Null } } }
-        [pscustomobject]@{ Id = 'docker'; Name = 'Docker: imagens sem uso e cache de build'; Admin = $false; Profiles = @('dev')
+        [pscustomobject]@{ Id = 'cargo'; Name = 'Downloads do Cargo (baixa de novo depois)'; Admin = $false; Profiles = @(); Stack = @('rust')
+            Paths = @((Join-Path $u '.cargo\registry\cache')); Cmd = $null }
+        [pscustomobject]@{ Id = 'gradle'; Name = 'Cache do Gradle (baixa de novo depois)'; Admin = $false; Profiles = @(); Stack = @('java', 'android')
+            Paths = @((Join-Path $u '.gradle\caches')); Cmd = $null }
+        [pscustomobject]@{ Id = 'nuget'; Name = 'Pacotes do NuGet (baixa de novo depois)'; Admin = $false; Profiles = @(); Stack = @('dotnet')
+            Paths = @((Join-Path $u '.nuget\packages')); Cmd = { if (Get-Command dotnet -ErrorAction SilentlyContinue) { & dotnet nuget locals all --clear 2>&1 | Out-Null } } }
+        [pscustomobject]@{ Id = 'composer'; Name = 'Cache do Composer'; Admin = $false; Profiles = @(); Stack = @('php')
+            Paths = @((Join-Path $l 'Composer\cache')); Cmd = { if (Get-Command composer -ErrorAction SilentlyContinue) { & composer clear-cache 2>&1 | Out-Null } } }
+        [pscustomobject]@{ Id = 'docker'; Name = 'Docker: imagens sem uso e cache de build'; Admin = $false; Profiles = @(); Stack = @('containers')
             Paths = @(); Cmd = {
                 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Write-FriasLog 'docker não encontrado' info; return }
                 $null = & docker info 2>&1
@@ -195,24 +265,8 @@ function Get-FriasCleanupCatalog {
                 & docker image prune -a -f 2>&1 | Select-Object -Last 1 | ForEach-Object { Write-FriasLog "docker image prune: $_" info }
                 & docker builder prune -a -f 2>&1 | Select-Object -Last 1 | ForEach-Object { Write-FriasLog "docker builder prune: $_" info }
             } }
-        [pscustomobject]@{ Id = 'wu-cache'; Name = 'Downloads do Windows Update'; Admin = $true; Profiles = @()
-            Paths = @((Join-Path $env:SystemRoot 'SoftwareDistribution\Download')); Cmd = {
-                Stop-Service wuauserv -Force -ErrorAction SilentlyContinue
-                Clear-FriasFolder (Join-Path $env:SystemRoot 'SoftwareDistribution\Download')
-                Start-Service wuauserv -ErrorAction SilentlyContinue
-            } }
-        [pscustomobject]@{ Id = 'recycle'; Name = 'Esvaziar a Lixeira'; Admin = $false; Profiles = @()
-            Paths = @(); Cmd = { Clear-RecycleBin -Force -ErrorAction SilentlyContinue } }
-        [pscustomobject]@{ Id = 'delivery-cache'; Name = 'Cache da Otimização de Entrega (Windows Update)'; Admin = $true; Profiles = @()
-            Paths = @(); Cmd = { if (Get-Command Delete-DeliveryOptimizationCache -ErrorAction SilentlyContinue) { Delete-DeliveryOptimizationCache -Force -ErrorAction SilentlyContinue } } }
-        [pscustomobject]@{ Id = 'winsxs'; Name = 'Componentes antigos do Windows (WinSxS, demora alguns minutos)'; Admin = $true; Profiles = @()
-            Paths = @(); Cmd = {
-                $r = Invoke-FriasExternal 'dism.exe' @('/Online', '/Cleanup-Image', '/StartComponentCleanup', '/NoRestart')
-                Write-FriasLog ((T 'DISM terminou (código {0})') -f $r.ExitCode) $(if ($r.ExitCode -eq 0) { 'ok' } else { 'warn' })
-            } }
     ) | ForEach-Object { $_.Name = T $_.Name; $_ }
 }
-
 function Measure-FriasCleanup {
     param([string[]]$Ids)
     $total = 0

@@ -3,6 +3,10 @@
 # Ele baixa o script completo como bytes (para nao estragar os acentos),
 # salva com BOM e abre como administrador.
 # Mantido em ASCII puro de proposito.
+#
+# Para abrir com um setup compartilhado:
+#   iex "& { $(irm frias.dev/setup) } -Config fs1.xxxx"
+param([string]$Config, [string]$Lang)
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -25,9 +29,13 @@ $text = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF)
 [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding $true))
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-$argLine = "-NoProfile -ExecutionPolicy Bypass -STA -File `"$file`""
+$extra = @()
+if ($Config) { $extra += "-Config `"$Config`"" }
+if ($Lang) { $extra += "-Lang $Lang" }
+$argLine = "-NoProfile -ExecutionPolicy Bypass -STA -File `"$file`" $($extra -join ' ')"
 if ($isAdmin) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $file
+    $fwd = @(); if ($Config) { $fwd += '-Config', $Config }; if ($Lang) { $fwd += '-Lang', $Lang }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $file @fwd
 } else {
     Write-Host 'Abrindo o Frias.dev PC Setup como administrador...' -ForegroundColor Cyan
     Start-Process powershell.exe -ArgumentList $argLine -Verb RunAs

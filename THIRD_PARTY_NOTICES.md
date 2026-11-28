@@ -29,3 +29,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Tango Icon Library 0.8.90
+
+Ícones da interface (assets/tango). Os autores liberaram os ícones em domínio público:
+"The icons in this repository are herefore released into the Public Domain." (arquivo COPYING do pacote).
+Fonte: http://tango.freedesktop.org/

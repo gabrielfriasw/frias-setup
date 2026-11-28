@@ -1,4 +1,4 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # Núcleo: log, dry-run, journal de desfazer e helpers que gravam o estado
 # anterior antes de mudar qualquer coisa.
 # Todas as funções seguem o padrão Verbo-Frias* para serem injetadas no
@@ -38,6 +38,11 @@ function Set-FriasProgress {
     $sync = $global:FriasCtx.Sync
     if ($sync) { $sync.ProgressDone = $Done; $sync.ProgressTotal = $Total; $sync.ProgressText = $Text }
 }
+
+# Andamento para a tela de instalação: etapas e apps (lidos pela GUI)
+function Set-FriasRunStep([string]$Id, [string]$Status) { $s = $global:FriasCtx.Sync; if ($s -and $s.Steps) { $s.Steps[$Id] = $Status } }
+function Set-FriasRunItem([string]$Id, [string]$Status) { $s = $global:FriasCtx.Sync; if ($s -and $s.Items) { $s.Items[$Id] = $Status } }
+function Set-FriasNeedsRestart([string]$Why) { $s = $global:FriasCtx.Sync; if ($s) { $s.NeedsRestart = $true; if ($Why) { $s.RestartWhy = @(@($s.RestartWhy) + $Why | Where-Object { $_ } | Select-Object -Unique) } } }
 
 function Test-FriasCancel {
     $sync = $global:FriasCtx.Sync
@@ -183,6 +188,9 @@ function Restore-FriasEntry {
 
 function Format-FriasValue($v) {
     if ($v -is [byte[]]) { return ($v | ForEach-Object { '{0:X2}' -f $_ }) -join ' ' }
+    if ($v -is [array] -and @($v).Count -gt 1 -and -not @($v | Where-Object { -not ($_ -is [byte] -or $_ -is [int]) -or [int]$_ -lt 0 -or [int]$_ -gt 255 }).Count) {
+        return (@($v) | ForEach-Object { '{0:X2}' -f [int]$_ }) -join ' '   # binário lido do registro vem como lista de números
+    }
     if ($v -is [array]) { return '[' + (@($v) -join ' | ') + ']' }
     if ($null -eq $v) { return '(nulo)' }
     return "$v"

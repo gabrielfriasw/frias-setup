@@ -1,4 +1,4 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # Catálogo (formato novo, 8 colunas), categorias, kits, atualizações
 # disponíveis, atualizar e desinstalar app por app.
 # ---------------------------------------------------------------------------
@@ -49,6 +49,7 @@ function Get-FriasAppKits {
         @{ Id = 'estudante'; Name = 'Estudante'; Ids = @('Google.Chrome', 'TheDocumentFoundation.LibreOffice', 'Obsidian.Obsidian', 'DigitalScholar.Zotero', 'SumatraPDF.SumatraPDF', 'Notion.Notion', 'Zoom.Zoom', '7zip.7zip') }
         @{ Id = 'escritorio'; Name = 'Escritório'; Ids = @('Google.Chrome', 'ONLYOFFICE.DesktopEditors', 'geeksoftwareGmbH.PDF24Creator', 'Zoom.Zoom', 'Microsoft.Teams', 'Mozilla.Thunderbird', '7zip.7zip') }
         @{ Id = 'gamer'; Name = 'Gamer'; Ids = @('Valve.Steam', 'EpicGames.EpicGamesLauncher', 'GOG.Galaxy', 'Discord.Discord', 'Guru3D.Afterburner', 'REALiX.HWiNFO', 'Playnite.Playnite') }
+        @{ Id = 'runtimes'; Name = 'Pra jogo abrir'; Ids = @(Get-FriasRuntimeIds) }
         @{ Id = 'streamer'; Name = 'Streamer'; Ids = @('OBSProject.OBSStudio', 'Discord.Discord', 'ShareX.ShareX', 'Audacity.Audacity', 'HandBrake.HandBrake', 'VideoLAN.VLC', 'File-New-Project.EarTrumpet') }
         @{ Id = 'devweb'; Name = 'Dev web'; Ids = @('Git.Git', 'GitHub.cli', 'Microsoft.VisualStudioCode', 'OpenJS.NodeJS.LTS', 'pnpm.pnpm', 'Microsoft.WindowsTerminal', 'Microsoft.PowerShell', 'Docker.DockerDesktop', 'Bruno.Bruno') }
         @{ Id = 'privacidade'; Name = 'Privacidade'; Ids = @('Brave.Brave', 'Bitwarden.Bitwarden', 'Proton.ProtonVPN', 'OpenWhisperSystems.Signal', 'KeePassXCTeam.KeePassXC', 'Proton.ProtonMail') }

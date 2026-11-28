@@ -1,4 +1,4 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # Diagnóstico (só leitura) e medição pós-reinício.
 # Cada checagem devolve status ok / warn / bad / info, o valor encontrado,
 # uma explicação e, quando dá, uma correção:
@@ -65,7 +65,9 @@ function Get-FriasDiagnostics {
         $cfg = ($mods | Measure-Object ConfiguredClockSpeed -Minimum).Minimum
         $type = switch ([int]$mods[0].SMBIOSMemoryType) { 26 { 'DDR4' } 34 { 'DDR5' } default { 'RAM' } }
         $val = (T $(if ($mods.Count -gt 1) { '{0} a {1} MT/s ({2} pentes)' } else { '{0} a {1} MT/s ({2} pente)' })) -f $type, $cfg, $mods.Count
-        if ($cfg -and $rated -and $cfg -lt $rated) {
+        if (-not $cfg -or -not $rated) {
+            & $add (New-FriasCheck 'ram.expo' 'Memória' 'Perfil EXPO/XMP da RAM' 'info' 'velocidade não informada' 'O Windows não informou a velocidade da RAM (comum em máquina virtual).')
+        } elseif ($cfg -lt $rated) {
             & $add (New-FriasCheck 'ram.expo' 'Memória' 'Perfil EXPO/XMP da RAM' 'bad' $val "Os pentes aguentam $rated MT/s mas estão rodando a $cfg. Ligue o EXPO (AMD) ou XMP (Intel) na BIOS: é o maior ganho de desempenho grátis que existe, principalmente em Ryzen.")
         } elseif (($type -eq 'DDR4' -and $cfg -le 2666) -or ($type -eq 'DDR5' -and $cfg -le 4800)) {
             & $add (New-FriasCheck 'ram.expo' 'Memória' 'Perfil EXPO/XMP da RAM' 'warn' $val "Essa é a velocidade padrão (JEDEC). Se o pente for vendido como mais rápido (veja a etiqueta: $($mods[0].PartNumber.Trim())), ligue o EXPO/XMP na BIOS.")
@@ -94,7 +96,7 @@ function Get-FriasDiagnostics {
         $v = (T "{0:N0} GB no {1} (pico de uso: {2:N1} GB)") -f ($sysPf.AllocatedBaseSize / 1024), $env:SystemDrive, ($sysPf.PeakUsage / 1024)
         $target = Get-FriasPagefileTarget
         if ($sysPf.AllocatedBaseSize -ge 16384 -and $target) {
-            & $add (New-FriasCheck 'pagefile.size' 'Disco' 'Pagefile no disco do sistema' 'warn' $v "Dá para deixar só 4-8 GB no $env:SystemDrive e pôr o resto no $($target.Drive) ($($target.FreeGB) GB livres)." 'tweak' 'memory.pagefile-move' 'Marcar tweak')
+            & $add (New-FriasCheck 'pagefile.size' 'Disco' 'Pagefile no disco do sistema' 'warn' $v "Dá para deixar só 4-8 GB no $env:SystemDrive e pôr o resto no $($target.Drive) ($($target.FreeGB) GB livres)." 'tweak' 'memory.pagefile-move' 'Marcar o ajuste')
         } else { & $add (New-FriasCheck 'pagefile.size' 'Disco' 'Pagefile' 'ok' $v 'Tamanho razoável para o disco do sistema.') }
     }
 
@@ -118,12 +120,12 @@ function Get-FriasDiagnostics {
     if ($trim -match '=\s*0') { & $add (New-FriasCheck 'disk.trim' 'Disco' 'TRIM dos SSDs' 'ok' 'ligado' 'O SSD é avisado do que foi apagado e mantém a velocidade.') }
     elseif ($trim -match '=\s*1') { & $add (New-FriasCheck 'disk.trim' 'Disco' 'TRIM dos SSDs' 'bad' 'desligado' 'Sem TRIM o SSD fica mais lento com o tempo. Rode como admin: fsutil behavior set DisableDeleteNotify 0') }
     $tmp = Get-FriasFolderSize $env:TEMP
-    if ($tmp -gt 2GB) { & $add (New-FriasCheck 'disk.temp' 'Disco' 'Pasta de temporários' 'warn' ('{0:N1} GB' -f ($tmp / 1GB)) 'Temporários acumulados. A limpeza na tela Dev resolve.' 'nav' 'navDev' 'Limpar') }
+    if ($tmp -gt 2GB) { & $add (New-FriasCheck 'disk.temp' 'Disco' 'Pasta de temporários' 'warn' ('{0:N1} GB' -f ($tmp / 1GB)) 'Arquivos temporários acumulados. A Limpeza, em Pra dev, resolve.' 'nav' 'navDev' 'Limpar') }
 
     # ---- CPU / energia / GPU
     $scheme = "$(powercfg /getactivescheme 2>$null)"
     $schemeName = if ($scheme -match '\((.+)\)') { $Matches[1] } else { $scheme }
-    if ($scheme -match 'Economia|Power saver') { & $add (New-FriasCheck 'power.plan' 'CPU' 'Plano de energia' 'bad' $schemeName 'Economia de energia segura o clock da CPU.' 'tweak' 'power.high-performance' 'Marcar tweak') }
+    if ($scheme -match 'Economia|Power saver') { & $add (New-FriasCheck 'power.plan' 'CPU' 'Plano de energia' 'bad' $schemeName 'Economia de energia segura o clock da CPU.' 'tweak' 'power.high-performance' 'Marcar o ajuste') }
     else { & $add (New-FriasCheck 'power.plan' 'CPU' 'Plano de energia' 'ok' $schemeName 'Em desktop, Equilibrado ou Alto desempenho já sobem o clock na hora.') }
 
     $bg = @(Get-FriasBackgroundCpu | Where-Object { $_.Pct -ge 3 } | Select-Object -First 5)
@@ -135,24 +137,60 @@ function Get-FriasDiagnostics {
     $adobeSvc = Get-CimInstance Win32_Service -Filter "Name='AdobeUpdateService'" -ErrorAction SilentlyContinue
     $adobeSt = @(Get-FriasStartupItems | Where-Object { $_.Enabled -and $_.Name -match 'Adobe|CCXProcess|Creative Cloud' })
     if (($adobeSvc -and $adobeSvc.StartMode -eq 'Auto') -or $adobeSt.Count) {
-        & $add (New-FriasCheck 'apps.adobe' 'CPU' 'Adobe Creative Cloud em segundo plano' 'warn' (((T '{0} item(ns) na inicialização') -f $adobeSt.Count) + $(if ($adobeSvc -and $adobeSvc.StartMode -eq 'Auto') { T ' + serviço automático' })) 'O Creative Cloud e seus ajudantes costumam gastar CPU e RAM o tempo todo, mesmo sem nenhum app da Adobe aberto.' 'tweak' 'apps.adobe-manual' 'Marcar tweak')
+        & $add (New-FriasCheck 'apps.adobe' 'CPU' 'Adobe Creative Cloud em segundo plano' 'warn' (((T '{0} item(ns) na inicialização') -f $adobeSt.Count) + $(if ($adobeSvc -and $adobeSvc.StartMode -eq 'Auto') { T ' + serviço automático' })) 'O Creative Cloud e seus ajudantes costumam gastar CPU e RAM o tempo todo, mesmo sem nenhum app da Adobe aberto.' 'tweak' 'apps.adobe-manual' 'Marcar o ajuste')
     }
 
     $hags = Get-FriasReg 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode'
-    $gpus = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec' })
-    foreach ($g in $gpus) {
+    $gpus = @(Get-FriasGpuInfo | Where-Object Vendor -ne 'none')
+    if (-not $gpus -and @(Get-FriasGpuInfo | Where-Object Vendor -eq 'none').Count) {
+        & $add (New-FriasCheck 'gpu.nodriver' 'GPU' 'Placa de vídeo sem driver' 'bad' 'Adaptador Básico da Microsoft' 'O Windows está usando o driver genérico: sem aceleração, jogo nenhum roda direito. Instale o driver do fabricante.' 'nav' 'navApps' 'Ver o driver certo')
+    }
+    foreach ($g in ($gpus | Where-Object { $_.Vendor -in 'nvidia', 'amd', 'intel' })) {   # driver da caixa do Windows não conta
         $age = if ($g.DriverDate) { [int]((Get-Date) - $g.DriverDate).TotalDays } else { $null }
-        $url = if ($g.Name -match 'NVIDIA') { 'https://www.nvidia.com/pt-br/drivers/' } elseif ($g.Name -match 'AMD|Radeon') { 'https://www.amd.com/pt/support/download/drivers.html' } elseif ($g.Name -match 'Intel') { 'https://www.intel.com.br/content/www/br/pt/support/detect.html' } else { $null }
+        $tgt = Get-FriasGpuDriverTarget $g
         $v = $(if ($null -ne $age) { (T 'driver {0}, de {1} dias atrás') -f $g.DriverVersion, $age } else { "driver $($g.DriverVersion)" })
-        if ($null -ne $age -and $age -gt 180) { & $add (New-FriasCheck "gpu.driver" 'GPU' "Driver: $($g.Name)" 'warn' $v 'Driver com mais de 6 meses: versões novas costumam corrigir desempenho em jogos recentes.' $(if ($url) { 'open' }) $url $(if ($url) { 'Baixar driver' })) }
+        if ($null -ne $age -and $age -gt 180) {
+            if ($tgt -and $tgt.AppId) { & $add (New-FriasCheck "gpu.driver" 'GPU' "Driver: $($g.Name)" 'warn' $v ((T 'Driver com mais de 6 meses: versões novas costumam corrigir desempenho em jogos recentes. O {0} mantém atualizado sozinho.') -f $tgt.AppName) 'app' $tgt.AppId ((T 'Marcar o {0}') -f $tgt.AppName)) }
+            else { & $add (New-FriasCheck "gpu.driver" 'GPU' "Driver: $($g.Name)" 'warn' $v 'Driver com mais de 6 meses: versões novas costumam corrigir desempenho em jogos recentes.' $(if ($tgt) { 'open' }) $(if ($tgt) { $tgt.Url }) $(if ($tgt) { 'Baixar driver' })) }
+        }
         else { & $add (New-FriasCheck "gpu.driver" 'GPU' "Driver: $($g.Name)" 'ok' $v 'Driver recente.') }
     }
-    if ($gpus | Where-Object { $_.Name -match 'NVIDIA|AMD|Radeon' }) {
+
+    # ---- monitores: Hz e em qual saída estão ligados
+    $disp = @(); try { $disp = @(Get-FriasDisplays) } catch { }
+    $slow = @($disp | Where-Object { $_.MaxHz -ge ($_.Hz + 10) })
+    foreach ($d in $slow) {
+        $mon = if ($d.Monitor -and $d.Monitor -notmatch 'Generic|Genérico') { $d.Monitor } else { T 'O monitor' }
+        & $add (New-FriasCheck "display.hz.$($d.Device)" 'Tela' 'Monitor abaixo da taxa máxima' 'bad' ((T '{0} Hz (aguenta {1} Hz)') -f $d.Hz, $d.MaxHz) ((T '{0} aguenta {1} Hz em {2}x{3}, mas está em {4}. É só trocar em Configurações › Tela › Tela avançada; o jogo fica bem mais fluido.') -f $mon, $d.MaxHz, $d.Width, $d.Height, $d.Hz) 'open' 'ms-settings:display-advanced' 'Abrir configuração')
+    }
+    if ($disp -and -not $slow) {
+        & $add (New-FriasCheck 'display.hz' 'Tela' 'Taxa de atualização do monitor' 'ok' (($disp | ForEach-Object { "$($_.Hz) Hz" }) -join ' · ') 'No máximo que o monitor aguenta.')
+    }
+    $dedicated = $gpus | Where-Object { -not $_.Integrated -and $_.Vendor -in 'nvidia', 'amd' } | Select-Object -First 1
+    if ($dedicated -and $disp -and -not (Test-FriasLaptop)) {
+        $onBoard = @($disp | Where-Object { $a = $_.Adapter; @($gpus | Where-Object { $_.Integrated -and $_.Name -eq $a }).Count })
+        if ($onBoard) {
+            & $add (New-FriasCheck 'display.igpu' 'Tela' 'Monitor ligado na placa-mãe' 'bad' $onBoard[0].Adapter ((T 'Tem monitor ligado na saída de vídeo da placa-mãe ({0}) em vez da {1}. Assim o jogo roda no vídeo integrado, bem mais fraco. Passe o cabo para as saídas da placa de vídeo, mais embaixo na traseira do gabinete.') -f $onBoard[0].Adapter, $dedicated.Name))
+        } else {
+            & $add (New-FriasCheck 'display.igpu' 'Tela' 'Monitor na placa de vídeo' 'ok' $dedicated.Name 'O monitor está ligado na placa de vídeo, como deve ser.')
+        }
+    }
+
+    # ---- pacote de runtimes
+    $miss = @(Get-FriasRuntimesMissing)
+    if ($miss) { & $add (New-FriasCheck 'runtimes' 'Sistema' 'Bibliotecas que jogos pedem' 'warn' ((T 'faltam {0}') -f $miss.Count) ((T 'Faltando: {0}. Sem elas, alguns jogos não abrem e reclamam de DLL (MSVCP140.dll, d3dx9_43.dll...).') -f ($miss -join ', ')) 'kit' 'runtimes' 'Marcar o pacote') }
+    else { & $add (New-FriasCheck 'runtimes' 'Sistema' 'Bibliotecas que jogos pedem' 'ok' 'instaladas' 'Visual C++, DirectX 9, XNA e OpenAL estão aí.') }
+
+    # ---- ativação
+    $act = Get-FriasWindowsActivated
+    if ($act -eq $false) { & $add (New-FriasCheck 'sys.activation' 'Sistema' 'Windows não ativado' 'warn' 'sem ativação' 'Sem ativação aparece a marca d''água e não dá para personalizar o Windows.' 'open' 'ms-settings:activation' 'Abrir ativação') }
+    elseif ($act) { & $add (New-FriasCheck 'sys.activation' 'Sistema' 'Ativação do Windows' 'ok' 'ativado' 'Tudo certo.') }
+    if ($gpus | Where-Object { $_.Vendor -in 'nvidia', 'amd' }) {
         if ([int]$hags -eq 2) { & $add (New-FriasCheck 'gpu.hags' 'GPU' 'Agendamento de GPU por hardware (HAGS)' 'ok' 'ligado' 'Menos latência em GPUs recentes.') }
-        else { & $add (New-FriasCheck 'gpu.hags' 'GPU' 'Agendamento de GPU por hardware (HAGS)' 'warn' 'desligado' 'Em GPUs NVIDIA 10+ e AMD RX 5000+ costuma reduzir a latência.' 'tweak' 'gpu.hags-on' 'Marcar tweak') }
+        else { & $add (New-FriasCheck 'gpu.hags' 'GPU' 'Agendamento de GPU por hardware (HAGS)' 'warn' 'desligado' 'Em GPUs NVIDIA 10+ e AMD RX 5000+ costuma reduzir a latência.' 'tweak' 'gpu.hags-on' 'Marcar o ajuste') }
     }
     $gm = Get-FriasReg 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled'
-    if ($null -ne $gm -and [int]$gm -eq 0) { & $add (New-FriasCheck 'gpu.gamemode' 'GPU' 'Modo de Jogo' 'warn' 'desligado' 'Com ele, o Windows segura atualizações e prioriza o jogo aberto.' 'tweak' 'gaming.gamemode-on' 'Marcar tweak') }
+    if ($null -ne $gm -and [int]$gm -eq 0) { & $add (New-FriasCheck 'gpu.gamemode' 'GPU' 'Modo de Jogo' 'warn' 'desligado' 'Com ele, o Windows segura atualizações e prioriza o jogo aberto.' 'tweak' 'gaming.gamemode-on' 'Marcar o ajuste') }
     else { & $add (New-FriasCheck 'gpu.gamemode' 'GPU' 'Modo de Jogo' 'ok' 'ligado' 'O Windows prioriza o jogo aberto.') }
 
     # ---- segurança x desempenho
@@ -164,7 +202,7 @@ function Get-FriasDiagnostics {
     } catch { }
     try {
         $mp = Get-MpPreference -ErrorAction Stop
-        if ($mp.ScanAvgCPULoadFactor -gt 25) { & $add (New-FriasCheck 'sec.defender-cpu' 'Segurança' 'CPU da varredura do Defender' 'info' "até $($mp.ScanAvgCPULoadFactor)%" "A varredura agendada pode usar até $($mp.ScanAvgCPULoadFactor)% da CPU (o padrão é 50%). Dá para limitar a 25% sem perder proteção." 'tweak' 'defender.scan-cpu' 'Marcar tweak') }
+        if ($mp.ScanAvgCPULoadFactor -gt 25) { & $add (New-FriasCheck 'sec.defender-cpu' 'Segurança' 'CPU da varredura do Defender' 'info' "até $($mp.ScanAvgCPULoadFactor)%" "A varredura agendada pode usar até $($mp.ScanAvgCPULoadFactor)% da CPU (o padrão é 50%). Dá para limitar a 25% sem perder proteção." 'tweak' 'defender.scan-cpu' 'Marcar o ajuste') }
         else { & $add (New-FriasCheck 'sec.defender-cpu' 'Segurança' 'CPU da varredura do Defender' 'ok' "até $($mp.ScanAvgCPULoadFactor)%" 'Varredura limitada.') }
     } catch { }
 
@@ -175,7 +213,7 @@ function Get-FriasDiagnostics {
         $pol = Get-FriasReg 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'HighEfficiencyModeEnabled'
         $v = (T '{0:N1} GB agora') -f ($mem / 1GB)
         if ([int]$pol -eq 1) { & $add (New-FriasCheck 'browser.chrome' 'Navegador' 'Economia de memória do Chrome' 'ok' $v 'Ligada por política.') }
-        else { & $add (New-FriasCheck 'browser.chrome' 'Navegador' 'Economia de memória do Chrome' $(if ($mem -gt 3GB) { 'warn' } else { 'info' }) $v 'Abas paradas podem devolver RAM. Você também pode ligar em chrome://settings/performance sem usar política.' 'tweak' 'browser.memory-saver' 'Marcar tweak') }
+        else { & $add (New-FriasCheck 'browser.chrome' 'Navegador' 'Economia de memória do Chrome' $(if ($mem -gt 3GB) { 'warn' } else { 'info' }) $v 'Abas paradas podem devolver RAM. Você também pode ligar em chrome://settings/performance sem usar política.' 'tweak' 'browser.memory-saver' 'Marcar o ajuste') }
     }
 
     # ---- inicialização / sistema
@@ -232,6 +270,7 @@ function Invoke-FriasPostReboot {
         if ($before) {
             $text = Format-FriasCompare $before $after 'Antes x depois do reinício'
             Set-Content (Join-Path $dir 'pos-reinicio.md') $text -Encoding UTF8
+            [ordered]@{ Before = $before; After = $after } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $dir 'pos-reinicio.json') -Encoding UTF8
             Set-Content (Join-Path $dir ("pos-reinicio-{0:yyyyMMdd-HHmm}.md" -f (Get-Date))) $text -Encoding UTF8
             Write-FriasLog 'Medição pós-reinício salva.' ok
         }

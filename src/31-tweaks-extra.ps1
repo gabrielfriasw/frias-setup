@@ -1,4 +1,4 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # Tweaks da fase 2: o que o WinUtil tem e ainda faltava aqui, com desfazer,
 # nível e impacto. Ficaram DE FORA de propósito (risco alto, ganho pequeno):
 # desligar BitLocker, desligar IPv6, serviços em manual em massa, remover o Edge.
@@ -23,6 +23,10 @@ function Get-FriasTweaksExtra {
         & $tw 'privacy.consumer-features-off' 'Seguro' $true $null @() 'Sem apps e jogos promovidos no Iniciar' `
             'Política que impede o Windows de instalar sozinho jogos e apps de parceiros (Candy Crush e afins) em contas novas.' 'baixo' 'Totalmente respeitada nas edições Enterprise/Education; no Home/Pro ajuda junto com "Sem sugestões".' @(
             & $R 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsConsumerFeatures' 1) $null $null
+
+        & $tw 'privacy.scoobe-off' 'Seguro' $true $null @() 'Sem a tela "Vamos terminar de configurar"' `
+            'Para o Windows de mostrar, depois das atualizações, aquela tela que empurra conta Microsoft, OneDrive e Microsoft 365.' 'conforto' $null @(
+            & $R 'HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement' 'ScoobeSystemSettingEnabled' 0) $null $null
 
         & $tw 'net.delivery-optimization-p2p-off' 'Seguro' $true $null @() 'Windows Update sem compartilhar sua internet' `
             'Desliga o envio de pedaços de atualização para outros PCs pela internet (Otimização de Entrega). Os downloads vêm direto da Microsoft.' 'médio' 'Libera upload da sua conexão, bom para jogos online e chamadas.' @(

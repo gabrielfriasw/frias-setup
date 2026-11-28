@@ -1,4 +1,4 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # Bloatware (Appx) com lista "nunca remover", e apps de inicialização
 # (desligados pela chave StartupApproved, do mesmo jeito que o Gerenciador de
 # Tarefas faz, então dá para religar).
@@ -143,6 +143,22 @@ function Get-FriasStartupItems {
             [pscustomobject]@{ Name = $_.Name; Command = $_.FullName; Scope = $f.Scope; Enabled = $enabled; ApprovedKey = $f.Approved }
         }
     }
+}
+
+# RAM que cada app de inicialização está usando agora (pelo .exe do comando).
+# Chave "Escopo|Nome", valor em MB. Atalhos da pasta Inicializar ficam de fora.
+function Get-FriasStartupRam($Items) {
+    $out = @{}
+    $procs = @{}
+    foreach ($g in (Get-Process -ErrorAction SilentlyContinue | Group-Object Name)) { $procs[$g.Name.ToLower()] = ($g.Group | Measure-Object WorkingSet64 -Sum).Sum }
+    foreach ($it in @($Items)) {
+        $cmd = "$($it.Command)"
+        $exe = if ($cmd -match '"([^"]+?\.exe)"') { $matches[1] } elseif ($cmd -match '([^\s"]+?\.exe)') { $matches[1] } else { $null }
+        if (-not $exe) { continue }
+        $n = [IO.Path]::GetFileNameWithoutExtension($exe).ToLower()
+        if ($procs.ContainsKey($n)) { $out["$($it.Scope)|$($it.Name)"] = [math]::Round($procs[$n] / 1MB) }
+    }
+    return $out
 }
 
 function Get-FriasStartupBytes([bool]$Enable) {

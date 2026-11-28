@@ -1,4 +1,4 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # Catálogo de apps com dois gerenciadores: winget e Chocolatey.
 # A chave de cada app é o ID do winget (é o que vai no JSON do perfil).
 # IDs conferidos com `winget show --id <ID> -e` e `choco search <id> --exact`.
@@ -114,12 +114,14 @@ function Install-FriasApps {
     $Ids = @($Ids | Where-Object { $_ })
     if ($Ids.Count -eq 0) { return }
     $catalog = @{}; foreach ($a in Get-FriasAppCatalog) { $catalog[$a.Id] = $a }
+    foreach ($id in $Ids) { Set-FriasRunItem $id 'queue' }
     Write-FriasLog "Instalando $($Ids.Count) app(s) via $(@{ winget = 'winget'; choco = 'Chocolatey'; auto = 'winget + Chocolatey' }[$Manager])" step
 
     $hasWinget = [bool](Get-Command winget.exe -ErrorAction SilentlyContinue)
     $needChoco = $Manager -eq 'choco' -or ($Manager -eq 'auto' -and -not $hasWinget)
     if (Test-FriasDryRun) {
         foreach ($id in $Ids) {
+            Set-FriasRunItem $id 'sim'
             $choco = $catalog[$id].Choco
             if ($Manager -eq 'choco' -and $choco) { Write-FriasLog "choco install $choco -y" dry }
             elseif ($Manager -eq 'choco') { Write-FriasLog "sem pacote no Chocolatey, usaria o winget: $id" dry }
@@ -157,8 +159,9 @@ function Install-FriasApps {
         $app = $catalog[$id]
         $choco = if ($app) { $app.Choco } else { $null }
         $name = if ($app) { $app.Name } else { $id }
-        if ($wingetInstalled -contains $id -or ($choco -and $chocoInstalled -contains $choco.ToLower())) { Write-FriasLog "já instalado: $name" info; continue }
+        if ($wingetInstalled -contains $id -or ($choco -and $chocoInstalled -contains $choco.ToLower())) { Write-FriasLog "já instalado: $name" info; Set-FriasRunItem $id 'skip'; continue }
         Write-FriasLog "instalando $name ..." info
+        Set-FriasRunItem $id 'installing'
         $ok = $false
         switch ($Manager) {
             'winget' { if ($hasWinget) { $ok = & $viaWinget $id } }
@@ -174,7 +177,12 @@ function Install-FriasApps {
                 }
             }
         }
-        if ($ok) { Write-FriasLog "instalado: $name" ok } else { Write-FriasLog "não instalado: $name" error }
+        if ($ok -and $id -eq 'Microsoft.PowerToys') {
+            # o instalador abre a tela de boas-vindas sozinho; fecha só ela (o PowerToys continua rodando)
+            Start-Sleep -Seconds 6
+            Get-Process -Name 'PowerToys.Settings', 'PowerToys.OOBE' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        }
+        if ($ok) { Write-FriasLog "instalado: $name" ok; Set-FriasRunItem $id 'ok' } else { Write-FriasLog "não instalado: $name" error; Set-FriasRunItem $id 'fail' }
     }
 }
 

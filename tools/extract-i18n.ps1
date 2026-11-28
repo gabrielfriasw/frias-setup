@@ -5,7 +5,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $src = Join-Path $root 'src'
-$skipFiles = '06-i18n-en.ps1', '21-app-data.ps1'
+$skipFiles = '06-i18n-en.ps1', '07-icons-data.ps1', '21-app-data.ps1'
 $ptWords = '\b(de|do|da|dos|das|para|com|sem|não|nao|já|só|um|uma|os|as|no|na|nos|nas|ou|que|se|mais|seu|sua|até|ao|aos|pelo|pela|este|esta|isso|quando|depois|antes|agora|aqui|tudo|nada|cada|ligar|desligar|desfazer|instalar|apps?|arquivos?|pasta|disco|rede|tela|ícones?)\b'
 $set = New-Object 'System.Collections.Generic.HashSet[string]'
 

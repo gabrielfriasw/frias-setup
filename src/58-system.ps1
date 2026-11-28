@@ -271,3 +271,93 @@ function Get-FriasPanels {
         @{ Name = 'Editor do Registro'; Glyph = 0xE943; Cmd = 'regedit.exe' }
     ) | ForEach-Object { $_.Name = T $_.Name; $_ }
 }
+
+# ------------------------------------------------------ primeiros passos --
+# Para PC recém-formatado: Windows Update (com drivers), nome do PC, teclado
+# ABNT2, fuso/relógio automáticos e tema. Tudo que mexe em configuração vai
+# para o journal (dá para desfazer); Windows Update não tem desfazer.
+
+function Invoke-FriasWindowsUpdate {
+    param([switch]$Drivers)
+    if (Test-FriasDryRun) { Write-FriasLog $(if ($Drivers) { 'procuraria e instalaria as atualizações do Windows e os drivers' } else { 'procuraria e instalaria as atualizações do Windows' }) dry; return }
+    if (-not $global:FriasCtx.IsAdmin) { Write-FriasLog 'Windows Update precisa de admin.' warn; return }
+    Write-FriasLog 'Procurando atualizações do Windows (pode levar alguns minutos)...' step
+    try {
+        $session = New-Object -ComObject Microsoft.Update.Session
+        $session.ClientApplicationID = 'Frias.dev PC Setup'
+        $crit = 'IsInstalled=0 and IsHidden=0'
+        if (-not $Drivers) { $crit += " and Type='Software'" }
+        $found = $session.CreateUpdateSearcher().Search($crit).Updates
+        $list = New-Object -ComObject Microsoft.Update.UpdateColl
+        foreach ($u in $found) {
+            if ($u.InstallationBehavior.CanRequestUserInput) { continue }
+            if (-not $u.EulaAccepted) { $u.AcceptEula() }
+            [void]$list.Add($u)
+            Write-FriasLog "  $($u.Title)" info
+        }
+        if ($list.Count -eq 0) { Write-FriasLog 'O Windows já está em dia.' ok; return }
+        if (Test-FriasCancel) { return }
+        Write-FriasLog ((T 'Baixando {0} atualização(ões)...') -f $list.Count) info
+        $dl = $session.CreateUpdateDownloader(); $dl.Updates = $list; [void]$dl.Download()
+        if (Test-FriasCancel) { return }
+        Write-FriasLog 'Instalando as atualizações...' info
+        $inst = $session.CreateUpdateInstaller(); $inst.Updates = $list
+        $r = $inst.Install()
+        $ok = 0; for ($i = 0; $i -lt $list.Count; $i++) { if ($r.GetUpdateResult($i).ResultCode -eq 2) { $ok++ } }
+        Write-FriasLog ((T '{0} de {1} atualizações instaladas.') -f $ok, $list.Count) $(if ($ok -eq $list.Count) { 'ok' } else { 'warn' })
+        if ($r.RebootRequired) { Set-FriasNeedsRestart (T 'atualizações do Windows'); Write-FriasLog 'O Windows pede reinício para terminar as atualizações.' warn }
+    } catch { Write-FriasLog "Windows Update falhou: $($_.Exception.Message)" error }
+}
+
+function Test-FriasPcName([string]$Name) {
+    $Name -match '^[A-Za-z0-9-]{1,15}$' -and $Name -notmatch '^\d+$' -and $Name -notmatch '^-|-$'
+}
+
+function Set-FriasBasics {
+    param($Settings)
+    if (-not $Settings) { return }
+    $do = $Settings.pcName -or $Settings.abnt2 -or $Settings.clock -or $Settings.theme
+    if (-not $do) { return }
+    Write-FriasLog 'Configuração básica do Windows' step
+    Start-FriasJournal -Id 'basics' -Title 'Configuração básica do Windows'
+    try {
+        # nome do PC
+        $name = "$($Settings.pcName)".Trim()
+        if ($name -and $name -ne $env:COMPUTERNAME) {
+            if (-not (Test-FriasPcName $name)) { Write-FriasLog ((T 'Nome de PC inválido: {0} (até 15 letras, números ou hífen)') -f $name) warn }
+            elseif (-not $global:FriasCtx.IsAdmin -and -not (Test-FriasDryRun)) { Write-FriasLog 'Renomear o PC precisa de admin.' warn }
+            else {
+                $old = $env:COMPUTERNAME
+                Invoke-FriasAction ((T 'Renomear o PC para {0}') -f $name) { Rename-Computer -NewName $name -Force -ErrorAction Stop } -UndoCommand "Rename-Computer -NewName '$old' -Force"
+                if (-not (Test-FriasDryRun)) { Set-FriasNeedsRestart (T 'nome novo do PC') }
+            }
+        }
+        # teclado ABNT2 na frente da lista do idioma principal
+        if ($Settings.abnt2) {
+            $list = Get-WinUserLanguageList
+            $first = $list[0]
+            $lcid = '{0:x4}' -f ([Globalization.CultureInfo]::GetCultureInfo($first.LanguageTag).LCID)
+            $tip = "${lcid}:00010416"
+            if ($first.InputMethodTips -contains $tip -and $first.InputMethodTips[0] -eq $tip) { Write-FriasLog 'Teclado ABNT2 já é o padrão.' info }
+            else {
+                Invoke-FriasAction (T 'Teclado ABNT2 como padrão') {
+                    $l = Get-WinUserLanguageList
+                    [void]$l[0].InputMethodTips.Remove($tip); $l[0].InputMethodTips.Insert(0, $tip)
+                    Set-WinUserLanguageList $l -Force
+                } -UndoCommand "`$l = Get-WinUserLanguageList; [void]`$l[0].InputMethodTips.Remove('$tip'); Set-WinUserLanguageList `$l -Force"
+            }
+        }
+        # fuso automático + relógio sincronizado
+        if ($Settings.clock) {
+            Set-FriasReg 'HKLM:\SYSTEM\CurrentControlSet\Services\tzautoupdate' 'Start' 3
+            Invoke-FriasFix -Id 'time-sync'
+        }
+        # tema
+        if ($Settings.theme -in 'dark', 'light') {
+            $v = if ($Settings.theme -eq 'light') { 1 } else { 0 }
+            Set-FriasReg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme' $v
+            Set-FriasReg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'SystemUsesLightTheme' $v
+        }
+    } catch { Write-FriasLog "Configuração básica: $($_.Exception.Message)" error }
+    finally { Stop-FriasJournal }
+}

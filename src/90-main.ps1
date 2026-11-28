@@ -1,11 +1,11 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # Entrada: elevação, modos de linha de comando e GUI.
 # ---------------------------------------------------------------------------
 
 function Get-FriasArgsLine {
     $a = @()
     if ($Preset) { $a += "-Preset `"$Preset`"" }
-    if ($Config) { $a += "-Config `"$((Resolve-Path $Config).Path)`"" }
+    if ($Config) { $a += "-Config `"$(if (Test-Path -LiteralPath $Config) { (Resolve-Path $Config).Path } else { $Config })`"" }
     if ($Run) { $a += '-Run' }
     if ($DryRun) { $a += '-DryRun' }
     if ($Export) { $a += "-Export `"$Export`"" }
@@ -64,7 +64,7 @@ function Start-Frias {
     }
 
     $profileObj = $null
-    if ($Config) { $profileObj = Import-FriasProfile $Config }
+    if ($Config) { $profileObj = Import-FriasProfileSource $Config }
     elseif ($Preset) {
         if ((Get-FriasPresetNames) -notcontains $Preset.ToLower()) { throw "Perfil desconhecido: $Preset (use: $((Get-FriasPresetNames) -join ', '))" }
         $profileObj = Get-FriasPreset $Preset
@@ -118,4 +118,6 @@ try { Start-Frias }
 catch {
     Write-Host "Erro: $($_.Exception.Message)" -ForegroundColor Red
     if ($global:FriasCtx.LogFile) { Write-Host "Log: $($global:FriasCtx.LogFile)" }
+    # sai com erro quando roda como arquivo (-File); via 'irm | iex' não fecha o PowerShell da pessoa
+    if ($PSCommandPath) { exit 1 }
 }

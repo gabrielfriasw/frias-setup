@@ -1,4 +1,4 @@
-<#
+﻿<#
   Frias.dev PC Setup
   Setup e otimização do Windows 11 com GUI: apps via winget, tweaks em níveis,
   remoção de bloatware, perfil de dev, dry-run, relatório antes/depois e desfazer.
@@ -7,8 +7,8 @@
   Uso local:           powershell -ExecutionPolicy Bypass -File .\frias-setup.ps1 [-DryRun] [-Preset dev]
 
   Parâmetros:
-    -Preset <dev|gamer|criador|frias>  pré-seleciona um perfil embutido
-    -Config <arquivo.json>             importa um perfil exportado
+    -Preset <essencial|dev|gamer|criador>  pré-seleciona um perfil embutido
+    -Config <arquivo|código|link>      abre com um perfil marcado (arquivo .json, código fs1.… ou link)
     -Run                               aplica sem abrir a GUI (usa -Preset/-Config)
     -DryRun                            só simula e mostra o que faria
     -Export <arquivo.json>             exporta o perfil escolhido e sai
@@ -45,6 +45,7 @@ Set-StrictMode -Off
 $global:FriasCtx = @{
     Version       = '__FRIAS_VERSION__'
     BootstrapUrl  = 'https://frias.dev/setup'
+    ProfileBaseUrl = 'https://frias.dev/p/'
     StateDir      = Join-Path $env:ProgramData 'FriasSetup'
     DryRun        = [bool]$DryRun
     IsAdmin       = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)

@@ -1,4 +1,4 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # GUI: tela de Apps (catálogo grande, filtros, kits, status) e tela Sistema.
 # Tarefas leves de leitura (atualizações disponíveis, estado do sistema)
 # rodam em "side jobs", que não bloqueiam a janela nem o botão Aplicar.
@@ -35,18 +35,18 @@ function Receive-FriasSideJobs {
 
 function Build-FriasAppsTab {
     $ui = $global:FriasUi
-    $ui.W.spApps.Children.Clear(); $ui.AppChecks = @{}; $ui.AppTiles = @{}; $ui.AppSections = @()
+    $ui.W.spApps.Children.Clear(); $ui.AppChecks = @{}; $ui.AppTiles = @{}; $ui.AppSections = @(); $ui.TileW = $null
     $cats = Get-FriasAppCategories
     $catalog = @(Get-FriasAppCatalog)
     $ui.AppCatalog = @{}; foreach ($a in $catalog) { $ui.AppCatalog[$a.Id] = $a }
 
-    # chips de categoria
+    # abas de categoria
     $ui.W.wpAppCats.Children.Clear()
     $mk = {
         param($key, $label, $count)
         $rb = New-Object System.Windows.Controls.RadioButton
-        $rb.Style = $ui.Win.FindResource('Chip'); $rb.GroupName = 'appcat'; $rb.Tag = $key
-        $rb.Content = "$label  $count"
+        $rb.Style = $ui.Win.FindResource('Tab'); $rb.GroupName = 'appcat'; $rb.Tag = $key
+        $rb.Content = $label; $rb.ToolTip = (T '{0} apps') -f $count
         $rb.Add_Checked({ param($s) $global:FriasUi.AppCat = "$($s.Tag)"; Update-FriasAppFilter })
         [void]$ui.W.wpAppCats.Children.Add($rb)
         $rb
@@ -58,30 +58,27 @@ function Build-FriasAppsTab {
     }
     $ui.AppCat = ''; $all.IsChecked = $true
 
-    # kits
-    $ui.W.wpKits.Children.Clear()
+    # kits: pílulas que dá para marcar várias; o estado reflete os apps marcados
+    $ui.W.wpKits.Children.Clear(); $ui.KitChecks = @{}
     foreach ($kit in Get-FriasAppKits) {
         if (-not $kit.Ids) { continue }
-        $b = New-Object System.Windows.Controls.Button
-        $b.Content = $kit.Name; $b.Tag = $kit.Ids; $b.Padding = '12,4'; $b.Margin = '0,0,8,8'
-        $b.ToolTip = (($kit.Ids | ForEach-Object { $ui.AppCatalog[$_].Name }) -join ', ')
-        $b.Add_Click({
-                param($s)
-                $ui = $global:FriasUi
-                foreach ($id in $s.Tag) { if ($ui.AppChecks[$id]) { $ui.AppChecks[$id].IsChecked = $true } }
-                $ui.W.txtStatus.Text = (T 'Kit "{0}" marcado: {1} apps.') -f $s.Content, @($s.Tag).Count
-            })
-        [void]$ui.W.wpKits.Children.Add($b)
+        $cb = New-Object System.Windows.Controls.CheckBox
+        $cb.Style = $ui.Win.FindResource('Pill')
+        $cb.Content = "$($kit.Name) · $(@($kit.Ids).Count)"; $cb.Tag = $kit.Id
+        $cb.ToolTip = (($kit.Ids | ForEach-Object { $ui.AppCatalog[$_].Name }) -join ', ')
+        $cb.Add_Click({ param($x) Set-FriasKitSelection "$($x.Tag)" ([bool]$x.IsChecked) })
+        [void]$ui.W.wpKits.Children.Add($cb)
+        $ui.KitChecks[$kit.Id] = @{ Cb = $cb; Ids = @($kit.Ids); Name = $kit.Name }
     }
-
     foreach ($k in $cats.Keys) {
         $group = @($catalog | Where-Object Category -eq $k | Sort-Object Name)
         if (-not $group) { continue }
-        $h = New-FriasText $cats[$k] '#F4F4F5' 14.5 'SemiBold'; $h.Margin = '2,4,0,12'
+        $catIcons = @{ browsers = 'internet-web-browser'; communication = 'internet-group-chat'; development = 'applications-development'; documents = 'x-office-document'; games = 'applications-games'; microsoft = 'applications-system'; multimedia = 'applications-multimedia'; creative = 'applications-graphics'; protools = 'preferences-system'; selfhosted = 'network-server'; utilities = 'applications-accessories'; security = 'emblem-readonly' }
+        $h = New-FriasIconHeading $cats[$k] $catIcons[$k] 22; $h.Margin = '2,18,0,10'
         [void]$ui.W.spApps.Children.Add($h)
-        $wrap = New-Object System.Windows.Controls.WrapPanel; $wrap.Margin = '0,0,0,18'
-        [void]$ui.W.spApps.Children.Add($wrap)
-        $ui.AppSections += , @($h, $wrap, $k)
+        $list = New-Object System.Windows.Controls.WrapPanel
+        [void]$ui.W.spApps.Children.Add($list)
+        $ui.AppSections += , @($h, $list, $k)
         foreach ($app in $group) {
             $cb = New-Object System.Windows.Controls.CheckBox
             $cb.Style = $ui.Win.FindResource('Tile'); $cb.Tag = $app.Id
@@ -90,10 +87,9 @@ function Build-FriasAppsTab {
             $cb.ToolTip = $tip
 
             $grid = New-Object System.Windows.Controls.Grid
-            $c0 = New-Object System.Windows.Controls.ColumnDefinition; $c0.Width = '34'
-            $c1 = New-Object System.Windows.Controls.ColumnDefinition; $c1.Width = '*'
-            $grid.ColumnDefinitions.Add($c0); $grid.ColumnDefinitions.Add($c1)
+            foreach ($w in '34', '*') { $cd = New-Object System.Windows.Controls.ColumnDefinition; $cd.Width = $w; $grid.ColumnDefinitions.Add($cd) }
 
+            # ícone (a imagem do app; sem ícone, a inicial)
             $box = New-Object System.Windows.Controls.Border
             $box.Width = 34; $box.Height = 34; $box.CornerRadius = 9
             $col = Get-FriasAvatarColor $app.Name
@@ -116,25 +112,89 @@ function Build-FriasAppsTab {
             $dot = New-Object System.Windows.Shapes.Ellipse
             $dot.Width = 7; $dot.Height = 7; $dot.Margin = '0,1,7,0'; $dot.Visibility = 'Collapsed'; $dot.VerticalAlignment = 'Center'
             $n = New-Object System.Windows.Controls.TextBlock
-            $n.Text = $app.Name; $n.FontSize = 13; $n.FontWeight = 'SemiBold'; $n.Foreground = ConvertTo-FriasBrush '#F4F4F5'
+            $n.Text = $app.Name; $n.FontSize = 13; $n.FontWeight = 'SemiBold'; $n.Foreground = ConvertTo-FriasBrush '#18181B'
             $n.TextTrimming = 'CharacterEllipsis'; $n.MaxWidth = 150
             [void]$nameRow.Children.Add($dot); [void]$nameRow.Children.Add($n)
             $sub = New-Object System.Windows.Controls.TextBlock
-            $sub.Text = $app.Desc; $sub.FontSize = 11; $sub.Foreground = ConvertTo-FriasBrush '#6B6B76'
+            $sub.Text = $app.Desc; $sub.FontSize = 11.5; $sub.Foreground = ConvertTo-FriasBrush '#71717A'
             $sub.TextTrimming = 'CharacterEllipsis'; $sub.Margin = '0,3,0,0'
             [void]$txt.Children.Add($nameRow); [void]$txt.Children.Add($sub)
             [void]$grid.Children.Add($txt)
-
+            $st = $null
             $cb.Content = $grid
-            [void]$wrap.Children.Add($cb)
+            [void]$list.Children.Add($cb)
             $ui.AppChecks[$app.Id] = $cb
-            $ui.AppTiles[$app.Id] = @{ Img = $img; Letter = $letter; IconBox = $box; Sub = $sub; Dot = $dot; Name = $app.Name; Choco = $app.Choco; Foss = $app.Foss; Desc = $app.Desc; Category = $app.Category; Installed = $false; Update = $false }
+            $ui.AppTiles[$app.Id] = @{ Img = $img; Letter = $letter; IconBox = $box; Sub = $sub; Dot = $dot; Status = $st; Name = $app.Name; Choco = $app.Choco; Foss = $app.Foss; Desc = $app.Desc; Category = $app.Category; Installed = $false; Update = $false }
             $cached = Get-FriasIconPath $app.Id
             if (Test-Path $cached) { Set-FriasTileIcon $app.Id $cached; $ui.IconApplied[$app.Id] = $true }
         }
     }
 }
+# Placa de vídeo do PC e onde vem o driver dela
+function Update-FriasGpuBanner($Gpu) {
+    $ui = $global:FriasUi
+    if (-not $Gpu) { $ui.W.bdGpu.Visibility = 'Collapsed'; return }
+    $ui.GpuTarget = Get-FriasGpuDriverTarget $Gpu
+    $tgt = $ui.GpuTarget
+    if ($Gpu.Vendor -eq 'none') {
+        $ui.W.txtGpu.Text = T 'Placa de vídeo sem driver'
+        $ui.W.txtGpuSub.Text = T 'O Windows está usando o driver genérico. Descubra o modelo da placa e baixe o driver no site do fabricante.'
+        $ui.W.btnGpu.Visibility = 'Collapsed'
+    } else {
+        $ui.W.txtGpu.Text = (T 'Sua placa de vídeo: {0}') -f $Gpu.Name
+        $ui.W.btnGpu.Visibility = $(if ($tgt) { 'Visible' } else { 'Collapsed' })
+        if ($tgt -and $tgt.AppId -and $ui.AppTiles[$tgt.AppId]) {
+            $inst = $ui.AppTiles[$tgt.AppId].Installed
+            $ui.W.txtGpuSub.Text = $(if ($inst) { (T 'O {0} já está instalado e mantém o driver em dia.') -f $tgt.AppName } else { (T 'O driver e as atualizações dela vêm pelo {0}.') -f $tgt.AppName })
+            $ui.W.btnGpu.Content = $(if ($inst) { (T '{0} instalado') -f $tgt.AppName } else { (T 'Marcar o {0}') -f $tgt.AppName })
+            $ui.W.btnGpu.IsEnabled = -not $inst
+        } elseif ($tgt) {
+            $ui.W.txtGpuSub.Text = (T 'O driver dela não está no winget. O site oficial ({0}) reconhece a placa e baixa o certo.') -f $tgt.AppName
+            $ui.W.btnGpu.Content = T 'Abrir o site do driver'
+            $ui.W.btnGpu.IsEnabled = $true
+        }
+    }
+    $ui.W.bdGpu.Visibility = 'Visible'
+}
+function Set-FriasKitSelection([string]$Id, [bool]$On) {
+    $ui = $global:FriasUi
+    $k = $ui.KitChecks[$Id]; if (-not $k) { return }
+    if ($On) {
+        foreach ($id in $k.Ids) { if ($ui.AppChecks[$id]) { $ui.AppChecks[$id].IsChecked = $true } }
+        $ui.W.txtStatus.Text = (T 'Kit "{0}" marcado: {1} apps.') -f $k.Name, $k.Ids.Count
+    } else {
+        # tira só o que não é de outro kit que continua marcado
+        $keep = @($ui.KitChecks.Keys | Where-Object { $_ -ne $Id -and $ui.KitChecks[$_].Cb.IsChecked } | ForEach-Object { $ui.KitChecks[$_].Ids })
+        foreach ($id in $k.Ids) { if ($ui.AppChecks[$id] -and $keep -notcontains $id) { $ui.AppChecks[$id].IsChecked = $false } }
+        $ui.W.txtStatus.Text = (T 'Kit "{0}" desmarcado.') -f $k.Name
+    }
+    Update-FriasKitStates
+}
 
+# Kit aparece marcado quando todos os apps dele estão marcados
+function Update-FriasKitStates {
+    $ui = $global:FriasUi
+    if (-not $ui.KitChecks) { return }
+    $n = 0
+    foreach ($k in $ui.KitChecks.Values) {
+        $all = @($k.Ids | Where-Object { $ui.AppChecks[$_] -and -not $ui.AppChecks[$_].IsChecked }).Count -eq 0
+        if ($k.Cb.IsChecked -ne $all) { $k.Cb.IsChecked = $all }
+        if ($all) { $n++ }
+    }
+    $ui.W.txtKitsSel.Text = $(if ($n -eq 1) { T '1 kit marcado' } elseif ($n) { (T '{0} kits marcados') -f $n } else { '' })
+}
+# Blocos de app esticam para ocupar a largura toda (sem sobra na direita)
+function Update-FriasTileWidths {
+    $ui = $global:FriasUi
+    $w = $ui.W.spApps.ActualWidth
+    if ($w -lt 300 -or -not $ui.AppChecks) { return }
+    $w = $w - 2   # folga de arredondamento
+    $n = [math]::Max(1, [math]::Floor($w / 254))
+    $tw = [math]::Floor($w / $n) - 10
+    if ($ui.TileW -eq $tw) { return }
+    $ui.TileW = $tw
+    foreach ($cb in $ui.AppChecks.Values) { $cb.Width = $tw }
+}
 function Update-FriasAppFilter {
     $ui = $global:FriasUi
     if (-not $ui.AppTiles) { return }
@@ -163,10 +223,8 @@ function Update-FriasAppsInstalled($Scan) {
         if ($t.Installed) { $n++ }
         Set-FriasTileStatus $id
     }
-    $mgr = @()
-    $mgr += $(if ($Scan.HasWinget) { T 'winget ok' } else { T 'sem winget' })
-    $mgr += $(if ($Scan.HasChoco) { T 'Chocolatey ok' } else { T 'Chocolatey não instalado (instala sozinho se precisar)' })
-    $ui.W.txtAppsSub.Text = (T '{0} apps no catálogo, {1} instalados aqui. {2}.') -f $ui.AppTiles.Count, $n, ($mgr -join ' · ')
+    $ui.W.txtAppsSub.Text = (T '{0} apps para escolher, {1} já instalados nesse PC.') -f $ui.AppTiles.Count, $n
+    if (-not $Scan.HasWinget) { $ui.W.txtAppsSub.Text += ' ' + (T 'O winget não foi encontrado, então vai pelo Chocolatey.') }
     Update-FriasAppFilter
 }
 
@@ -181,25 +239,24 @@ function Update-FriasAppsUpgradable($Ids) {
         Set-FriasTileStatus $id
     }
     $ui.UpdatesCount = $n
-    if ($n) { $ui.W.btnAppsSelectUpdates.Visibility = 'Visible'; $ui.W.btnAppsSelectUpdates.Content = (T '{0} com atualização: marcar') -f $n }
+    if ($n) { $ui.W.btnAppsSelectUpdates.Visibility = 'Visible'; $ui.W.btnAppsSelectUpdates.Content = (T 'Marcar os {0} com atualização') -f $n }
     else { $ui.W.btnAppsSelectUpdates.Visibility = 'Collapsed' }
 }
 
 function Set-FriasTileStatus([string]$Id) {
     $t = $global:FriasUi.AppTiles[$Id]
     if ($t.Update) {
-        $t.Dot.Fill = ConvertTo-FriasBrush '#60A5FA'; $t.Dot.Visibility = 'Visible'
-        $t.Sub.Text = T 'atualização disponível'; $t.Sub.Foreground = ConvertTo-FriasBrush '#60A5FA'
+        $t.Dot.Fill = ConvertTo-FriasBrush '#2563EB'; $t.Dot.Visibility = 'Visible'
+        $t.Sub.Text = T 'tem atualização'; $t.Sub.Foreground = ConvertTo-FriasBrush '#2563EB'
     } elseif ($t.Installed) {
-        $t.Dot.Fill = ConvertTo-FriasBrush '#22C55E'; $t.Dot.Visibility = 'Visible'
-        $t.Sub.Text = T 'instalado'; $t.Sub.Foreground = ConvertTo-FriasBrush '#4ADE80'
+        $t.Dot.Fill = ConvertTo-FriasBrush '#16A34A'; $t.Dot.Visibility = 'Visible'
+        $t.Sub.Text = T 'instalado'; $t.Sub.Foreground = ConvertTo-FriasBrush '#16A34A'
     } else {
-        $t.Dot.Visibility = 'Collapsed'; $t.Sub.Text = $t.Desc; $t.Sub.Foreground = ConvertTo-FriasBrush '#6B6B76'
+        $t.Dot.Visibility = 'Collapsed'; $t.Sub.Text = $t.Desc; $t.Sub.Foreground = ConvertTo-FriasBrush '#71717A'
     }
 }
-
 function Start-FriasUpgradeCheck {
-    $global:FriasUi.W.txtAppsUpdInfo.Text = T 'procurando atualizações...'
+    $global:FriasUi.W.txtAppsUpdInfo.Text = T 'procurando atualizações…'
     Start-FriasSideJob -Name 'upgrades' -Script { @(Get-FriasUpgradable) } -OnDone {
         param($r)
         Update-FriasAppsUpgradable $r
@@ -220,11 +277,11 @@ function Build-FriasSystemPage {
         foreach ($w in '*', 'Auto') { $cd = New-Object System.Windows.Controls.ColumnDefinition; $cd.Width = $w; $g.ColumnDefinitions.Add($cd) }
         $sp = New-Object System.Windows.Controls.StackPanel
         $head = New-Object System.Windows.Controls.WrapPanel
-        [void]$head.Children.Add((New-FriasText $f.Name '#F4F4F5' 13.5 'SemiBold'))
-        [void]$head.Children.Add((New-FriasChip ((T '~{0} min') -f $f.Minutes) '#A1A1AA'))
+        [void]$head.Children.Add((New-FriasText $f.Name '#18181B' 13.5 'SemiBold'))
+        [void]$head.Children.Add((New-FriasChip ((T '~{0} min') -f $f.Minutes) '#52525B'))
         if ($f.Restart) { [void]$head.Children.Add((New-FriasChip (T 'pede reinício') '#71717A')) }
         [void]$sp.Children.Add($head)
-        $d = New-FriasText $f.Desc '#8A8A96' 12.5; $d.Margin = '0,4,0,0'; [void]$sp.Children.Add($d)
+        $d = New-FriasText $f.Desc '#71717A' 12.5; $d.Margin = '0,4,0,0'; [void]$sp.Children.Add($d)
         [void]$g.Children.Add($sp)
         $b = New-Object System.Windows.Controls.Button
         $b.Content = T 'Rodar'; $b.Tag = $f; $b.Padding = '14,5'; $b.Margin = '16,0,0,0'; $b.VerticalAlignment = 'Center'
@@ -244,7 +301,7 @@ function Build-FriasSystemPage {
     $ui.W.wpPanels.Children.Clear()
     foreach ($p in Get-FriasPanels) {
         $b = New-Object System.Windows.Controls.Button
-        $b.Width = 186; $b.Margin = '0,0,10,10'; $b.Padding = '12,10'; $b.HorizontalContentAlignment = 'Left'; $b.Tag = $p.Cmd
+        $b.Width = 176; $b.Margin = '0,0,8,8'; $b.Padding = '10,7'; $b.HorizontalContentAlignment = 'Left'; $b.Tag = $p.Cmd
         $sp = New-Object System.Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
         $g = New-Object System.Windows.Controls.TextBlock; $g.Text = [string][char]$p.Glyph; $g.FontFamily = $ui.Win.FindResource('Icons'); $g.FontSize = 15; $g.Width = 26; $g.VerticalAlignment = 'Center'
         $t = New-Object System.Windows.Controls.TextBlock; $t.Text = $p.Name; $t.TextTrimming = 'CharacterEllipsis'; $t.MaxWidth = 130; $t.VerticalAlignment = 'Center'
@@ -263,7 +320,7 @@ function Build-FriasSystemPage {
     $prov = Get-FriasDnsProviders
     foreach ($k in $prov.Keys) {
         $rb = New-Object System.Windows.Controls.RadioButton
-        $rb.Style = $ui.Win.FindResource('Chip'); $rb.GroupName = 'dns'; $rb.Tag = $k
+        $rb.Style = $ui.Win.FindResource('Option'); $rb.GroupName = 'dns'; $rb.Tag = $k
         $rb.Content = T $prov[$k].Name
         $rb.Add_Checked({
                 param($s)
@@ -279,13 +336,13 @@ function Build-FriasSystemPage {
 
 function Update-FriasUpdateDesc {
     $ui = $global:FriasUi
-    $ui.W.txtUpdDesc.Text = $(if ($ui.W.rbUpdSecurity.IsChecked) { T 'Correções de segurança com 4 dias de atraso e versões novas do Windows só depois de 1 ano. É o que o WinUtil chama de "Security".' }
-        elseif ($ui.W.rbUpdPause.IsChecked) { T 'Nenhuma atualização por 35 dias (o máximo do Windows). Bom antes de uma viagem, prova ou campeonato.' }
-        else { T 'Como o Windows vem de fábrica. Também desfaz o que esta ferramenta mudou aqui.' })
+    $ui.W.txtUpdDesc.Text = $(if ($ui.W.rbUpdSecurity.IsChecked) { T 'Recebe as correções de segurança (com 4 dias de folga) e só pega versão nova do Windows depois de um ano.' }
+        elseif ($ui.W.rbUpdPause.IsChecked) { T 'Nada de atualização por 35 dias, o máximo que o Windows deixa. Bom antes de viagem, prova ou campeonato.' }
+        else { T 'Do jeito que o Windows vem. Também desfaz o que a ferramenta tiver mudado aqui.' })
 }
 
 function Start-FriasSystemScan {
-    $global:FriasUi.W.txtSysState.Text = T 'lendo o estado do sistema...'
+    $global:FriasUi.W.txtSysState.Text = T 'lendo…'
     Start-FriasSideJob -Name 'system' -Script {
         @{ Features = @(Get-FriasFeatureStates); Update = (Get-FriasUpdatePolicy); Dns = (Get-FriasDnsState) }
     } -OnDone { param($r) if ($r) { Update-FriasSystemState $r } }
@@ -297,14 +354,14 @@ function Update-FriasSystemState($S) {
     # atualizações
     $u = $S.Update
     $ui.W.txtUpdState.Text = switch ($u.Mode) {
-        'pause' { (T 'Agora: pausadas até {0}') -f ([datetime]$u.Until).ToString('dd/MM/yyyy') }
-        'security' { T 'Agora: só segurança' }
-        default { T 'Agora: padrão do Windows' }
+        'pause' { (T 'pausado até {0}') -f ([datetime]$u.Until).ToString('dd/MM/yyyy') }
+        'security' { T 'hoje: só segurança' }
+        default { T 'hoje: normal' }
     }
     # DNS
     $d = $S.Dns
     $name = if ($d.Provider -eq 'custom') { T 'personalizado' } else { T (Get-FriasDnsProviders)[$d.Provider].Name }
-    $ui.W.txtDnsState.Text = (T 'Agora: {0}{1}') -f $name, $(if ($d.Servers) { "  ·  " + (@($d.Servers) -join ', ') } else { '' })
+    $ui.W.txtDnsState.Text = (T 'hoje: {0}') -f $name
     if ($ui.DnsButtons[$d.Provider]) { $ui.DnsButtons[$d.Provider].IsChecked = $true }
     # recursos
     $ui.W.spFeatures.Children.Clear()
@@ -317,17 +374,17 @@ function Update-FriasSystemState($S) {
         foreach ($w in '*', 'Auto') { $cd = New-Object System.Windows.Controls.ColumnDefinition; $cd.Width = $w; $g.ColumnDefinitions.Add($cd) }
         $sp = New-Object System.Windows.Controls.StackPanel
         $head = New-Object System.Windows.Controls.WrapPanel
-        [void]$head.Children.Add((New-FriasText $f.Name '#F4F4F5' 13.5 'SemiBold'))
+        [void]$head.Children.Add((New-FriasText $f.Name '#18181B' 13.5 'SemiBold'))
         $chip = switch ($st) {
-            'on' { New-FriasChip (T 'ativo') '#22C55E' }
-            'pending' { New-FriasChip (T 'reinicie para terminar') '#F59E0B' }
+            'on' { New-FriasChip (T 'ativo') '#16A34A' }
+            'pending' { New-FriasChip (T 'reinicie para terminar') '#D97706' }
             'missing' { New-FriasChip (T 'não disponível nesta edição') '#71717A' }
-            'unknown' { New-FriasChip (T 'precisa de admin') '#71717A' }
-            default { New-FriasChip (T 'desligado') '#A1A1AA' }
+            'unknown' { $null }
+            default { New-FriasChip (T 'desligado') '#52525B' }
         }
-        [void]$head.Children.Add($chip)
+        if ($chip) { [void]$head.Children.Add($chip) }
         [void]$sp.Children.Add($head)
-        $dd = New-FriasText $f.Desc '#8A8A96' 12.5; $dd.Margin = '0,3,0,0'; [void]$sp.Children.Add($dd)
+        $dd = New-FriasText $f.Desc '#71717A' 12.5; $dd.Margin = '0,3,0,0'; [void]$sp.Children.Add($dd)
         [void]$g.Children.Add($sp)
         if ($st -in 'on', 'off') {
             $b = New-Object System.Windows.Controls.Button
@@ -345,5 +402,9 @@ function Update-FriasSystemState($S) {
             [void]$g.Children.Add($b)
         }
         [void]$ui.W.spFeatures.Children.Add($g)
+    }
+    if (@($S.Features | Where-Object State -eq 'unknown').Count) {
+        $w = New-FriasText 'Sem admin não dá para ver nem mudar esses recursos. Abra a ferramenta como administrador.' '#B45309' 12.5; $w.Margin = '0,8,0,4'
+        $ui.W.spFeatures.Children.Insert(0, $w)
     }
 }

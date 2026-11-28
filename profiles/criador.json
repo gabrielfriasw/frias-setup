@@ -1,8 +1,8 @@
 ﻿{
     "schema":  1,
     "name":  "criador",
-    "created":  "2026-11-26T23:53:08",
-    "tool":  "Frias.dev PC Setup 2026.11.26",
+    "created":  "2026-11-28T13:01:25",
+    "tool":  "Frias.dev PC Setup 2026.11.28",
     "apps":  [
                  "Google.Chrome",
                  "7zip.7zip",
@@ -132,6 +132,9 @@
                                 ]
                 },
     "dev":  {
+                "stacks":  [
+
+                           ],
                 "wslconfig":  null,
                 "defenderExclusions":  [
 

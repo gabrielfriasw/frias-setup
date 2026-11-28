@@ -9,9 +9,9 @@ oferece (apps, tweaks, recursos, correções, atualizações) e vai além:
 - **Ponto de restauração + backup `.reg`** das chaves envolvidas antes de aplicar (se o ponto falhar, ele para).
 - **Modo simulação** (ligado por padrão): mostra cada valor `antes -> depois`, quanto cada limpeza liberaria e o
   `.wslconfig` que seria gravado. Vale para tudo: tweaks, apps, recursos, correções, DNS, desfazer.
-- **291 apps** (o catálogo do WinUtil inteiro + extras como CapCut, Canva, Office, Valorant, LoL, NVIDIA App,
+- **311 apps** (o catálogo do WinUtil inteiro + extras como CapCut, Canva, Office, Valorant, LoL, NVIDIA App,
   Logitech G HUB, Ollama), com ícone, descrição em pt-BR e inglês, selo de código aberto, filtros por
-  categoria, kits de um clique (Básico, Estudante, Escritório, Gamer, Streamer, Dev web, Privacidade),
+  categoria, kits de um clique (Básico, Estudante, Escritório, Gamer, Pra jogo abrir, Streamer, Dev web, Privacidade),
   marcação de instalado e de atualização disponível, e instalar / atualizar / desinstalar app por app.
 - **winget e Chocolatey**: cada app tem os dois IDs. Modo `auto` tenta o winget e cai pro Chocolatey se falhar
   (e instala o Chocolatey sozinho se precisar); dá para forçar `winget` ou `choco`.
@@ -29,7 +29,17 @@ oferece (apps, tweaks, recursos, correções, atualizações) e vai além:
   compara com antes e se apaga.
 - **Modo Foco** temporário: fecha WSL/Docker e apps de fundo e põe o plano de energia no máximo; ao
   desligar, reabre tudo.
-- **Perfis**: Essencial (o básico seguro para qualquer PC), Dev, Gamer, Criação e Do zero; exportar/importar JSON.
+- **Driver certo da placa de vídeo**: detecta NVIDIA, AMD ou Intel e marca o NVIDIA App (ou abre o site oficial
+  da AMD/Intel, que não estão no winget).
+- **Pacote "pra jogo abrir"**: Visual C++ de 2005 a 2022 (32 e 64 bits), DirectX legado, XNA, OpenAL e .NET Desktop.
+- **Checagens de gamer** no Diagnóstico: monitor abaixo da taxa máxima (144 Hz rodando a 60), monitor ligado na
+  placa-mãe em vez da placa de vídeo, RAM sem XMP/EXPO, driver velho, bibliotecas faltando e Windows não ativado.
+- **Pra dev por linguagem**: a pessoa escolhe com o que programa (JS/TS, Python, Go, Rust, Java/Kotlin, C#/.NET,
+  C/C++, PHP, Ruby, Android, Unity/Godot, Docker/WSL) e a ferramenta marca os apps, a limpeza de cache e as pastas
+  fora do antivírus de cada uma.
+- **Setup compartilhado**: "Copiar comando" gera `iex "& { $(irm frias.dev/setup) } -Config fs1.…"`; quem colar
+  abre com as mesmas opções marcadas. Veja [docs/compartilhar.md](docs/compartilhar.md).
+- **Perfis**: Uso geral, Jogos, Criação de conteúdo, Programação e Do zero; exportar/importar JSON.
 
 ## Rodar
 
@@ -49,6 +59,7 @@ Linha de comando (sem GUI):
 .\frias-setup.ps1 -Preset essencial -Run -DryRun    # simula o perfil Essencial
 .\frias-setup.ps1 -Preset gamer -PackageManager choco -Run   # instala os apps pelo Chocolatey
 .\frias-setup.ps1 -Config .\meu-perfil.json -Run    # aplica um perfil exportado
+.\frias-setup.ps1 -Config fs1.H4sI...               # abre com um setup compartilhado (código, link ou arquivo)
 .\frias-setup.ps1 -Preset gamer -Export gamer.json  # exporta um perfil pronto
 .\frias-setup.ps1 -Undo all                         # desfaz tudo que está no journal
 .\frias-setup.ps1 -Report                           # compara agora com a linha de base
@@ -131,3 +142,10 @@ Para todo o resto existe o journal, e para emergências o ponto de restauração
 ## Créditos
 
 Catálogo de apps baseado no [WinUtil](https://github.com/ChrisTitusTech/winutil) (MIT). Veja `THIRD_PARTY_NOTICES.md`.
+
+Ícones da interface: [Tango Icon Library](http://tango.freedesktop.org/) 0.8.90, domínio público (`assets/tango/COPYING`).
+Para trocar ou adicionar ícones: ponha o PNG em `assets/tango/16x16`, `22x22` e `32x32` e rode `tools/build-icons.ps1`.
+
+## Licença
+
+MIT, veja [`LICENSE`](../LICENSE). Pode usar, mudar e redistribuir, desde que mantenha o aviso de copyright.

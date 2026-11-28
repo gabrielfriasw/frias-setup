@@ -1,8 +1,8 @@
 ﻿{
     "schema":  1,
     "name":  "dev",
-    "created":  "2026-11-26T23:53:05",
-    "tool":  "Frias.dev PC Setup 2026.11.26",
+    "created":  "2026-11-28T13:01:25",
+    "tool":  "Frias.dev PC Setup 2026.11.28",
     "apps":  [
                  "Google.Chrome",
                  "7zip.7zip",
@@ -12,15 +12,9 @@
                  "Microsoft.VisualStudioCode",
                  "Microsoft.WindowsTerminal",
                  "Microsoft.PowerShell",
-                 "OpenJS.NodeJS.LTS",
-                 "pnpm.pnpm",
-                 "GoLang.Go",
-                 "Python.Python.3.14",
-                 "Docker.DockerDesktop",
                  "BurntSushi.ripgrep.MSVC",
                  "Microsoft.PowerToys",
-                 "voidtools.Everything",
-                 "Bruno.Bruno"
+                 "voidtools.Everything"
              ],
     "packageManager":  "auto",
     "tweaks":  [
@@ -142,6 +136,9 @@
                                 ]
                 },
     "dev":  {
+                "stacks":  [
+
+                           ],
                 "wslconfig":  {
                                   "enabled":  true,
                                   "memoryGB":  8,
@@ -153,20 +150,10 @@
                                   "shutdownWsl":  false
                               },
                 "defenderExclusions":  [
-                                           "%LOCALAPPDATA%\\npm-cache",
-                                           "%APPDATA%\\npm",
-                                           "%LOCALAPPDATA%\\go-build",
-                                           "%USERPROFILE%\\go",
-                                           "%USERPROFILE%\\.cargo",
-                                           "%LOCALAPPDATA%\\Docker\\wsl",
-                                           "%USERPROFILE%\\source\\repos"
+
                                        ],
                 "cleanup":  [
-                                "temp",
-                                "npm",
-                                "pnpm",
-                                "go-build",
-                                "docker"
+                                "temp"
                             ],
                 "compactVhdx":  false
             }
