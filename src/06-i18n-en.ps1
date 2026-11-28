@@ -1266,5 +1266,7 @@ function Get-FriasEnStrings {
     $h['Microsoft Edge removido'] = 'Microsoft Edge removed'
     $h['já está ok: o Edge não está instalado'] = 'already ok: Edge isn''t installed'
     $h['o desinstalador do Edge terminou com código {0} e o Edge continua instalado'] = 'the Edge uninstaller exited with code {0} and Edge is still installed'
+    $h['seu Windows pronto depois de formatar'] = 'your Windows ready after a fresh install'
+    $h['abrindo a interface'] = 'opening the interface'
     $h
 }

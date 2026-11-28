@@ -1409,6 +1409,8 @@ function Get-FriasEnStrings {
     $h['Microsoft Edge removido'] = 'Microsoft Edge removed'
     $h['já está ok: o Edge não está instalado'] = 'already ok: Edge isn''t installed'
     $h['o desinstalador do Edge terminou com código {0} e o Edge continua instalado'] = 'the Edge uninstaller exited with code {0} and Edge is still installed'
+    $h['seu Windows pronto depois de formatar'] = 'your Windows ready after a fresh install'
+    $h['abrindo a interface'] = 'opening the interface'
     $h
 }
 #endregion
@@ -8645,6 +8647,29 @@ function Start-FriasElevated {
     }
 }
 
+# Banner no terminal enquanto a janela carrega. ASCII puro (o bloco █ vira lixo
+# em console fora de UTF-8), revelado linha a linha, nas cores da marca.
+function Show-FriasBanner {
+    $art = @(
+        '#### ###  ###   ##   ###      ###  #### #  #',
+        '#    #  #  #   #  # #         #  # #    #  #',
+        '###  ###   #   ####  ##       #  # ###  #  #',
+        '#    # #   #   #  #    #      #  # #    #  #',
+        '#    #  # ###  #  # ###  #    ###  ####  ##'
+    )
+    try {
+        Write-Host ''
+        foreach ($line in $art) { Write-Host "  $line" -ForegroundColor Cyan; Start-Sleep -Milliseconds 45 }
+        Write-Host ''
+        Write-Host ("  frias.dev PC Setup  v{0}" -f $global:FriasCtx.Version) -ForegroundColor White
+        Write-Host ("  " + (T 'seu Windows pronto depois de formatar')) -ForegroundColor DarkGray
+        Write-Host ''
+        Write-Host -NoNewline ("  " + (T 'abrindo a interface')) -ForegroundColor DarkCyan
+        for ($i = 0; $i -lt 3; $i++) { Start-Sleep -Milliseconds 110; Write-Host -NoNewline '.' -ForegroundColor DarkCyan }
+        Write-Host ''
+    } catch { }   # nunca deixar o banner atrapalhar a abertura
+}
+
 function Start-Frias {
     if ($PostReboot) { Invoke-FriasPostReboot; return }   # chamado pela tarefa agendada
     $needsAdmin = -not ($NoElevate -or $Export -or $Report -or $Diagnose -or ($Run -and $DryRun) -or ($Focus -and $DryRun))
@@ -8713,6 +8738,7 @@ function Start-Frias {
         throw 'A GUI precisa de PowerShell em modo STA (powershell.exe -STA).'
     }
     # trocar o idioma fecha a janela e abre de novo no outro idioma, com as mesmas escolhas
+    Show-FriasBanner
     $next = Show-FriasGui -InitialProfile $profileObj
     while ($next) {
         $global:FriasCtx.Lang = $next.Lang

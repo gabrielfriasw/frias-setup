@@ -1262,5 +1262,7 @@
  "Risco: links de alguns lugares do Windows (widgets, ajuda, pesquisa) param de abrir até você escolher outro navegador; atualizações grandes do Windows podem trazer o Edge de volta. Tenha outro navegador instalado. Desfazer reinstala pelo winget.": "Risk: links from some parts of Windows (widgets, help, search) stop opening until you pick another browser; big Windows updates may bring Edge back. Have another browser installed. Undo reinstalls it with winget.",
  "Microsoft Edge removido": "Microsoft Edge removed",
  "já está ok: o Edge não está instalado": "already ok: Edge isn't installed",
- "o desinstalador do Edge terminou com código {0} e o Edge continua instalado": "the Edge uninstaller exited with code {0} and Edge is still installed"
+ "o desinstalador do Edge terminou com código {0} e o Edge continua instalado": "the Edge uninstaller exited with code {0} and Edge is still installed",
+ "seu Windows pronto depois de formatar": "your Windows ready after a fresh install",
+ "abrindo a interface": "opening the interface"
 }
