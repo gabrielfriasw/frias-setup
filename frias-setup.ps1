@@ -7889,7 +7889,8 @@ function Build-FriasBloatTab([string[]]$Appx) {
     foreach ($r in ($rows | Sort-Object @{ e = { -not $_.Inst } }, @{ e = { $_.B.Name } })) {
         $b = $r.B; $installed = $r.Inst
         $cb = New-FriasSmallCheck $b.Name $b.Pattern $(if (-not $installed) { 'não instalado' })
-        if (-not $installed) { $cb.Opacity = 0.55 }
+        # não instalado = nada para remover: esmaece e trava o clique (a seleção já ignora desabilitados)
+        if (-not $installed) { $cb.Opacity = 0.55; $cb.IsEnabled = $false }
         if ($keep.ContainsKey($b.Pattern)) { $cb.IsChecked = $keep[$b.Pattern] }
         [void]$ui.W.wpBloat.Children.Add($cb)
         $ui.BloatChecks[$b.Pattern] = $cb
