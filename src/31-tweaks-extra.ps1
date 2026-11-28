@@ -1,16 +1,39 @@
 ﻿# ---------------------------------------------------------------------------
 # Tweaks da fase 2: o que o WinUtil tem e ainda faltava aqui, com desfazer,
-# nível e impacto. Ficaram DE FORA de propósito (risco alto, ganho pequeno):
-# desligar BitLocker, desligar IPv6, serviços em manual em massa, remover o Edge.
+# nível e impacto. Os de risco alto e ganho pequeno (desligar BitLocker,
+# desligar IPv6, serviços em manual em massa, remover o Edge) ficam no nível
+# Agressivo com Risk = $true: nunca vêm marcados e mostram o aviso "risco".
 # ---------------------------------------------------------------------------
+
+# Serviços que vêm em Automático e podem ficar em Manual: o Windows liga
+# cada um quando algo precisa dele.
+$global:FriasManualServices = @(
+    'DiagTrack', 'MapsBroker', 'TrkWks', 'PcaSvc', 'DusmSvc', 'iphlpsvc', 'UsoSvc', 'BITS',
+    'CDPSvc', 'DPS', 'edgeupdate', 'gupdate', 'AdobeARMservice'
+)
+
+# Volume do disco do sistema no WMI do BitLocker (também cobre a "criptografia
+# de dispositivo" do Windows Home). Precisa de admin; sem admin devolve $null.
+function Get-FriasSystemVolumeEncryption {
+    try {
+        Get-CimInstance -Namespace 'root/cimv2/Security/MicrosoftVolumeEncryption' -ClassName Win32_EncryptableVolume `
+            -Filter "DriveLetter='$env:SystemDrive'" -ErrorAction Stop
+    } catch { $null }
+}
+
+function Get-FriasEdgeSetup {
+    $dir = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application"
+    if (-not (Test-Path -LiteralPath $dir)) { return $null }
+    Resolve-Path -Path (Join-Path $dir '*\Installer\setup.exe') -ErrorAction SilentlyContinue | Select-Object -Last 1 -ExpandProperty Path
+}
 
 function Get-FriasTweaksExtra {
     $R = { param($Path, $Name, $Value, $Type = 'DWord') [pscustomobject]@{ Path = $Path; Name = $Name; Value = $Value; Type = $Type } }
     $ADV = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
     $tw = {
-        param($Id, $Level, $Admin, $Restart, $Profiles, $Name, $Desc, $Impact, $Note, $Reg, $Apply, $Test)
+        param($Id, $Level, $Admin, $Restart, $Profiles, $Name, $Desc, $Impact, $Note, $Reg, $Apply, $Test, $Risk = $false)
         [pscustomobject]@{ Id = $Id; Level = $Level; Admin = $Admin; Restart = $Restart; Profiles = @($Profiles); Name = $Name; Desc = $Desc
-            Impact = $Impact; ImpactNote = $Note; Reg = @($Reg); Apply = $Apply; Test = $Test }
+            Impact = $Impact; ImpactNote = $Note; Reg = @($Reg); Apply = $Apply; Test = $Test; Risk = [bool]$Risk }
     }
     @(
         # ------------------------------ Seguro ------------------------------
@@ -180,5 +203,57 @@ function Get-FriasTweaksExtra {
                 if ($r.ExitCode -ne 0) { throw "winget uninstall: $($r.ExitCode)" }
             } -UndoCommand "winget install --id Microsoft.OneDrive -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
         } { -not (@("$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe", "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe", "${env:ProgramFiles(x86)}\Microsoft OneDrive\OneDrive.exe") | Where-Object { Test-Path $_ }) }
+
+        # ------------------- Agressivo com risco (nunca vêm marcados) -------------------
+        & $tw 'sec.bitlocker-off' 'Agressivo' $true $null @() 'Desligar o BitLocker (descriptografar o disco)' `
+            'Descriptografa o disco do Windows e impede que a criptografia de dispositivo ligue sozinha de novo. A descriptografia roda em segundo plano e pode levar um tempo.' 'baixo' 'Risco: se o PC for roubado, os arquivos ficam legíveis. Ganho de desempenho pequeno (alguns % em SSD). Desfazer abre a tela para religar, e o Windows gera uma chave de recuperação nova.' @(
+            & $R 'HKLM:\SYSTEM\CurrentControlSet\Control\BitLocker' 'PreventDeviceEncryption' 1) {
+            if (-not $global:FriasCtx.IsAdmin) { Write-FriasLog (T 'faria: desligar o BitLocker do disco do sistema (o estado só dá para ver como admin)') dry; return }
+            $vol = Get-FriasSystemVolumeEncryption
+            if (-not $vol) { Write-FriasLog (T 'já está ok: o disco do sistema não usa BitLocker') info; return }
+            $st = Invoke-CimMethod -InputObject $vol -MethodName GetConversionStatus -ErrorAction SilentlyContinue
+            if ($vol.ProtectionStatus -eq 0 -and $st -and $st.ConversionStatus -in 0, 3) { Write-FriasLog (T 'já está ok: o disco do sistema não está criptografado') info; return }
+            Invoke-FriasAction ((T 'BitLocker desligado em {0} (a descriptografia continua em segundo plano)') -f $env:SystemDrive) {
+                $r = Invoke-CimMethod -InputObject $vol -MethodName Decrypt -ErrorAction Stop
+                if ($r.ReturnValue -ne 0) { throw "Decrypt: $($r.ReturnValue)" }
+            } -UndoCommand "Start-Process 'ms-settings:deviceencryption'; Start-Process 'control.exe' '/name Microsoft.BitLockerDriveEncryption'"
+        } {
+            $vol = Get-FriasSystemVolumeEncryption
+            if (-not $vol) { return $false }
+            [int]$vol.ProtectionStatus -eq 0
+        } $true
+
+        & $tw 'net.ipv6-off' 'Agressivo' $true 'Reiniciar o PC' @() 'Desligar o IPv6' `
+            'Desliga o IPv6 em todos os adaptadores (DisabledComponents = 0xFF). Se marcado, substitui o "Preferir IPv4 ao IPv6".' 'baixo' 'Risco: a Microsoft não recomenda; alguns recursos do Windows, VPNs e jogos usam IPv6. Na maioria dos casos "Preferir IPv4 ao IPv6" (nível Avançado) resolve.' @(
+            & $R 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' 'DisabledComponents' 255) $null $null $true
+
+        & $tw 'services.manual-bulk' 'Agressivo' $true 'Reiniciar o PC' @() 'Serviços em manual (em massa)' `
+            'Coloca em Manual serviços que vêm em Automático e raramente são necessários desde o boot (telemetria, mapas, rastreamento de links, assistente de compatibilidade, uso de dados, IP Helper, Windows Update Orchestrator, BITS, dispositivos conectados, diagnóstico e atualizadores do Edge, Google e Adobe). O Windows liga cada um quando precisar.' 'baixo' 'Risco: algum serviço pode demorar para ligar na primeira vez que for usado. Ganho pequeno no boot. Desfazer volta cada serviço ao que era.' @() {
+            foreach ($s in $global:FriasManualServices) {
+                $start = Get-FriasReg "HKLM:\SYSTEM\CurrentControlSet\Services\$s" 'Start'
+                if ($null -ne $start -and [int]$start -eq 2) { Set-FriasService -Name $s -StartupType Manual }
+            }
+        } {
+            -not ($global:FriasManualServices | Where-Object { $v = Get-FriasReg "HKLM:\SYSTEM\CurrentControlSet\Services\$_" 'Start'; $null -ne $v -and [int]$v -eq 2 })
+        } $true
+
+        & $tw 'edge.remove' 'Agressivo' $true $null @() 'Remover o Microsoft Edge' `
+            'Desinstala o navegador Edge pelo desinstalador oficial dele. Seu perfil (favoritos, senhas) fica guardado, e o WebView2, que outros apps usam, não é tocado.' 'baixo' 'Risco: links de alguns lugares do Windows (widgets, ajuda, pesquisa) param de abrir até você escolher outro navegador; atualizações grandes do Windows podem trazer o Edge de volta. Tenha outro navegador instalado. Desfazer reinstala pelo winget.' @() {
+            $setup = Get-FriasEdgeSetup
+            if (-not $setup) { Write-FriasLog (T 'já está ok: o Edge não está instalado') info; return }
+            Invoke-FriasAction (T 'Microsoft Edge removido') {
+                Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                # O desinstalador só libera a remoção "de sistema" se achar o Edge antigo; um arquivo vazio basta (método do WinUtil)
+                $dummy = "$env:SystemRoot\SystemApps\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\MicrosoftEdge.exe"
+                $created = -not (Test-Path -LiteralPath $dummy)
+                if ($created) { New-Item -Path $dummy -ItemType File -Force | Out-Null }
+                try {
+                    $p = Start-Process -FilePath $setup -ArgumentList '--uninstall --system-level --force-uninstall' -Wait -PassThru -WindowStyle Hidden
+                    if (Get-FriasEdgeSetup) { throw "o desinstalador do Edge terminou com código $($p.ExitCode) e o Edge continua instalado" }
+                } finally {
+                    if ($created) { Remove-Item -LiteralPath $dummy -Force -ErrorAction SilentlyContinue }
+                }
+            } -UndoCommand "winget install --id Microsoft.Edge -e --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
+        } { -not (Get-FriasEdgeSetup) } $true
     )
 }

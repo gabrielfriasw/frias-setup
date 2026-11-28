@@ -16,8 +16,10 @@ oferece (apps, tweaks, recursos, correções, atualizações) e vai além:
 - **winget e Chocolatey**: cada app tem os dois IDs. Modo `auto` tenta o winget e cai pro Chocolatey se falhar
   (e instala o Chocolatey sozinho se precisar); dá para forçar `winget` ou `choco`.
 - **~60 tweaks** em Seguro / Avançado / Agressivo, cada um com **etiqueta de impacto honesta** (alto / médio /
-  baixo / conforto) e nota quando a evidência é fraca. Ficaram de fora de propósito: desligar BitLocker,
-  desligar IPv6, serviços em manual em massa e remover o Edge.
+  baixo / conforto) e nota quando a evidência é fraca. Os de risco alto e ganho pequeno (desligar BitLocker,
+  desligar IPv6, serviços em manual em massa e remover o Edge) ficam no Agressivo com o selo **risco**: nunca
+  vêm marcados em nenhum perfil e explicam o que pode dar errado. Todos têm desfazer (o BitLocker abre a tela
+  para religar, porque religar gera uma chave de recuperação nova).
 - **Tela Sistema**: política de atualizações (padrão / só segurança / pausar 5 semanas), DNS (Cloudflare,
   Google, Quad9, AdGuard, Cloudflare Família), recursos do Windows (WSL, Hyper-V, Sandbox, .NET 3.5,
   OpenSSH...), correções com um clique (Windows Update, rede, DISM + SFC, winget, relógio, DNS, ícones,

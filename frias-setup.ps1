@@ -1388,6 +1388,27 @@ function Get-FriasEnStrings {
     $h['Apps da Store (desta conta)'] = 'Store apps (this account)'
     $h['velocidade não informada'] = 'speed not reported'
     $h['O Windows não informou a velocidade da RAM (comum em máquina virtual).'] = 'Windows didn''t report the RAM speed (common in a virtual machine).'
+    $h['risco'] = 'risk'
+    $h['Desligar o BitLocker (descriptografar o disco)'] = 'Turn off BitLocker (decrypt the drive)'
+    $h['Descriptografa o disco do Windows e impede que a criptografia de dispositivo ligue sozinha de novo. A descriptografia roda em segundo plano e pode levar um tempo.'] = 'Decrypts the Windows drive and stops device encryption from turning itself back on. Decryption runs in the background and can take a while.'
+    $h['Risco: se o PC for roubado, os arquivos ficam legíveis. Ganho de desempenho pequeno (alguns % em SSD). Desfazer abre a tela para religar, e o Windows gera uma chave de recuperação nova.'] = 'Risk: if the PC is stolen, your files can be read. Small performance gain (a few % on SSDs). Undo opens the screen to turn it back on, and Windows creates a new recovery key.'
+    $h['BitLocker desligado em {0} (a descriptografia continua em segundo plano)'] = 'BitLocker turned off on {0} (decryption continues in the background)'
+    $h['já está ok: o disco do sistema não usa BitLocker'] = 'already ok: the system drive doesn''t use BitLocker'
+    $h['faria: desligar o BitLocker do disco do sistema (o estado só dá para ver como admin)'] = 'would do: turn off BitLocker on the system drive (its state can only be read as admin)'
+    $h['já está ok: o disco do sistema não está criptografado'] = 'already ok: the system drive isn''t encrypted'
+    $h['Desligar o IPv6'] = 'Turn off IPv6'
+    $h['Desliga o IPv6 em todos os adaptadores (DisabledComponents = 0xFF). Se marcado, substitui o "Preferir IPv4 ao IPv6".'] = 'Turns off IPv6 on every adapter (DisabledComponents = 0xFF). If selected, it replaces "Prefer IPv4 over IPv6".'
+    $h['Risco: a Microsoft não recomenda; alguns recursos do Windows, VPNs e jogos usam IPv6. Na maioria dos casos "Preferir IPv4 ao IPv6" (nível Avançado) resolve.'] = 'Risk: Microsoft doesn''t recommend it; some Windows features, VPNs and games use IPv6. In most cases "Prefer IPv4 over IPv6" (Advanced level) is enough.'
+    $h['IPv6: "desligar" e "preferir IPv4" estão marcados; fico só com o de desligar.'] = 'IPv6: both "turn off" and "prefer IPv4" are selected; keeping only turn off.'
+    $h['Serviços em manual (em massa)'] = 'Services to manual (in bulk)'
+    $h['Coloca em Manual serviços que vêm em Automático e raramente são necessários desde o boot (telemetria, mapas, rastreamento de links, assistente de compatibilidade, uso de dados, IP Helper, Windows Update Orchestrator, BITS, dispositivos conectados, diagnóstico e atualizadores do Edge, Google e Adobe). O Windows liga cada um quando precisar.'] = 'Sets to Manual services that start Automatic and are rarely needed from boot (telemetry, maps, link tracking, compatibility assistant, data usage, IP Helper, Windows Update Orchestrator, BITS, connected devices, diagnostics and the Edge, Google and Adobe updaters). Windows starts each one when it''s needed.'
+    $h['Risco: algum serviço pode demorar para ligar na primeira vez que for usado. Ganho pequeno no boot. Desfazer volta cada serviço ao que era.'] = 'Risk: a service may take a moment to start the first time it''s used. Small gain at boot. Undo puts each service back as it was.'
+    $h['Remover o Microsoft Edge'] = 'Remove Microsoft Edge'
+    $h['Desinstala o navegador Edge pelo desinstalador oficial dele. Seu perfil (favoritos, senhas) fica guardado, e o WebView2, que outros apps usam, não é tocado.'] = 'Uninstalls the Edge browser with its own official uninstaller. Your profile (favorites, passwords) is kept, and WebView2, which other apps use, isn''t touched.'
+    $h['Risco: links de alguns lugares do Windows (widgets, ajuda, pesquisa) param de abrir até você escolher outro navegador; atualizações grandes do Windows podem trazer o Edge de volta. Tenha outro navegador instalado. Desfazer reinstala pelo winget.'] = 'Risk: links from some parts of Windows (widgets, help, search) stop opening until you pick another browser; big Windows updates may bring Edge back. Have another browser installed. Undo reinstalls it with winget.'
+    $h['Microsoft Edge removido'] = 'Microsoft Edge removed'
+    $h['já está ok: o Edge não está instalado'] = 'already ok: Edge isn''t installed'
+    $h['o desinstalador do Edge terminou com código {0} e o Edge continua instalado'] = 'the Edge uninstaller exited with code {0} and Edge is still installed'
     $h
 }
 #endregion
@@ -3272,17 +3293,40 @@ function Invoke-FriasTweak($Tweak) {
 #region 31-tweaks-extra.ps1
 # ---------------------------------------------------------------------------
 # Tweaks da fase 2: o que o WinUtil tem e ainda faltava aqui, com desfazer,
-# nível e impacto. Ficaram DE FORA de propósito (risco alto, ganho pequeno):
-# desligar BitLocker, desligar IPv6, serviços em manual em massa, remover o Edge.
+# nível e impacto. Os de risco alto e ganho pequeno (desligar BitLocker,
+# desligar IPv6, serviços em manual em massa, remover o Edge) ficam no nível
+# Agressivo com Risk = $true: nunca vêm marcados e mostram o aviso "risco".
 # ---------------------------------------------------------------------------
+
+# Serviços que vêm em Automático e podem ficar em Manual: o Windows liga
+# cada um quando algo precisa dele.
+$global:FriasManualServices = @(
+    'DiagTrack', 'MapsBroker', 'TrkWks', 'PcaSvc', 'DusmSvc', 'iphlpsvc', 'UsoSvc', 'BITS',
+    'CDPSvc', 'DPS', 'edgeupdate', 'gupdate', 'AdobeARMservice'
+)
+
+# Volume do disco do sistema no WMI do BitLocker (também cobre a "criptografia
+# de dispositivo" do Windows Home). Precisa de admin; sem admin devolve $null.
+function Get-FriasSystemVolumeEncryption {
+    try {
+        Get-CimInstance -Namespace 'root/cimv2/Security/MicrosoftVolumeEncryption' -ClassName Win32_EncryptableVolume `
+            -Filter "DriveLetter='$env:SystemDrive'" -ErrorAction Stop
+    } catch { $null }
+}
+
+function Get-FriasEdgeSetup {
+    $dir = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application"
+    if (-not (Test-Path -LiteralPath $dir)) { return $null }
+    Resolve-Path -Path (Join-Path $dir '*\Installer\setup.exe') -ErrorAction SilentlyContinue | Select-Object -Last 1 -ExpandProperty Path
+}
 
 function Get-FriasTweaksExtra {
     $R = { param($Path, $Name, $Value, $Type = 'DWord') [pscustomobject]@{ Path = $Path; Name = $Name; Value = $Value; Type = $Type } }
     $ADV = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
     $tw = {
-        param($Id, $Level, $Admin, $Restart, $Profiles, $Name, $Desc, $Impact, $Note, $Reg, $Apply, $Test)
+        param($Id, $Level, $Admin, $Restart, $Profiles, $Name, $Desc, $Impact, $Note, $Reg, $Apply, $Test, $Risk = $false)
         [pscustomobject]@{ Id = $Id; Level = $Level; Admin = $Admin; Restart = $Restart; Profiles = @($Profiles); Name = $Name; Desc = $Desc
-            Impact = $Impact; ImpactNote = $Note; Reg = @($Reg); Apply = $Apply; Test = $Test }
+            Impact = $Impact; ImpactNote = $Note; Reg = @($Reg); Apply = $Apply; Test = $Test; Risk = [bool]$Risk }
     }
     @(
         # ------------------------------ Seguro ------------------------------
@@ -3452,6 +3496,58 @@ function Get-FriasTweaksExtra {
                 if ($r.ExitCode -ne 0) { throw "winget uninstall: $($r.ExitCode)" }
             } -UndoCommand "winget install --id Microsoft.OneDrive -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
         } { -not (@("$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe", "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe", "${env:ProgramFiles(x86)}\Microsoft OneDrive\OneDrive.exe") | Where-Object { Test-Path $_ }) }
+
+        # ------------------- Agressivo com risco (nunca vêm marcados) -------------------
+        & $tw 'sec.bitlocker-off' 'Agressivo' $true $null @() 'Desligar o BitLocker (descriptografar o disco)' `
+            'Descriptografa o disco do Windows e impede que a criptografia de dispositivo ligue sozinha de novo. A descriptografia roda em segundo plano e pode levar um tempo.' 'baixo' 'Risco: se o PC for roubado, os arquivos ficam legíveis. Ganho de desempenho pequeno (alguns % em SSD). Desfazer abre a tela para religar, e o Windows gera uma chave de recuperação nova.' @(
+            & $R 'HKLM:\SYSTEM\CurrentControlSet\Control\BitLocker' 'PreventDeviceEncryption' 1) {
+            if (-not $global:FriasCtx.IsAdmin) { Write-FriasLog (T 'faria: desligar o BitLocker do disco do sistema (o estado só dá para ver como admin)') dry; return }
+            $vol = Get-FriasSystemVolumeEncryption
+            if (-not $vol) { Write-FriasLog (T 'já está ok: o disco do sistema não usa BitLocker') info; return }
+            $st = Invoke-CimMethod -InputObject $vol -MethodName GetConversionStatus -ErrorAction SilentlyContinue
+            if ($vol.ProtectionStatus -eq 0 -and $st -and $st.ConversionStatus -in 0, 3) { Write-FriasLog (T 'já está ok: o disco do sistema não está criptografado') info; return }
+            Invoke-FriasAction ((T 'BitLocker desligado em {0} (a descriptografia continua em segundo plano)') -f $env:SystemDrive) {
+                $r = Invoke-CimMethod -InputObject $vol -MethodName Decrypt -ErrorAction Stop
+                if ($r.ReturnValue -ne 0) { throw "Decrypt: $($r.ReturnValue)" }
+            } -UndoCommand "Start-Process 'ms-settings:deviceencryption'; Start-Process 'control.exe' '/name Microsoft.BitLockerDriveEncryption'"
+        } {
+            $vol = Get-FriasSystemVolumeEncryption
+            if (-not $vol) { return $false }
+            [int]$vol.ProtectionStatus -eq 0
+        } $true
+
+        & $tw 'net.ipv6-off' 'Agressivo' $true 'Reiniciar o PC' @() 'Desligar o IPv6' `
+            'Desliga o IPv6 em todos os adaptadores (DisabledComponents = 0xFF). Se marcado, substitui o "Preferir IPv4 ao IPv6".' 'baixo' 'Risco: a Microsoft não recomenda; alguns recursos do Windows, VPNs e jogos usam IPv6. Na maioria dos casos "Preferir IPv4 ao IPv6" (nível Avançado) resolve.' @(
+            & $R 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' 'DisabledComponents' 255) $null $null $true
+
+        & $tw 'services.manual-bulk' 'Agressivo' $true 'Reiniciar o PC' @() 'Serviços em manual (em massa)' `
+            'Coloca em Manual serviços que vêm em Automático e raramente são necessários desde o boot (telemetria, mapas, rastreamento de links, assistente de compatibilidade, uso de dados, IP Helper, Windows Update Orchestrator, BITS, dispositivos conectados, diagnóstico e atualizadores do Edge, Google e Adobe). O Windows liga cada um quando precisar.' 'baixo' 'Risco: algum serviço pode demorar para ligar na primeira vez que for usado. Ganho pequeno no boot. Desfazer volta cada serviço ao que era.' @() {
+            foreach ($s in $global:FriasManualServices) {
+                $start = Get-FriasReg "HKLM:\SYSTEM\CurrentControlSet\Services\$s" 'Start'
+                if ($null -ne $start -and [int]$start -eq 2) { Set-FriasService -Name $s -StartupType Manual }
+            }
+        } {
+            -not ($global:FriasManualServices | Where-Object { $v = Get-FriasReg "HKLM:\SYSTEM\CurrentControlSet\Services\$_" 'Start'; $null -ne $v -and [int]$v -eq 2 })
+        } $true
+
+        & $tw 'edge.remove' 'Agressivo' $true $null @() 'Remover o Microsoft Edge' `
+            'Desinstala o navegador Edge pelo desinstalador oficial dele. Seu perfil (favoritos, senhas) fica guardado, e o WebView2, que outros apps usam, não é tocado.' 'baixo' 'Risco: links de alguns lugares do Windows (widgets, ajuda, pesquisa) param de abrir até você escolher outro navegador; atualizações grandes do Windows podem trazer o Edge de volta. Tenha outro navegador instalado. Desfazer reinstala pelo winget.' @() {
+            $setup = Get-FriasEdgeSetup
+            if (-not $setup) { Write-FriasLog (T 'já está ok: o Edge não está instalado') info; return }
+            Invoke-FriasAction (T 'Microsoft Edge removido') {
+                Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                # O desinstalador só libera a remoção "de sistema" se achar o Edge antigo; um arquivo vazio basta (método do WinUtil)
+                $dummy = "$env:SystemRoot\SystemApps\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\MicrosoftEdge.exe"
+                $created = -not (Test-Path -LiteralPath $dummy)
+                if ($created) { New-Item -Path $dummy -ItemType File -Force | Out-Null }
+                try {
+                    $p = Start-Process -FilePath $setup -ArgumentList '--uninstall --system-level --force-uninstall' -Wait -PassThru -WindowStyle Hidden
+                    if (Get-FriasEdgeSetup) { throw "o desinstalador do Edge terminou com código $($p.ExitCode) e o Edge continua instalado" }
+                } finally {
+                    if ($created) { Remove-Item -LiteralPath $dummy -Force -ErrorAction SilentlyContinue }
+                }
+            } -UndoCommand "winget install --id Microsoft.Edge -e --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
+        } { -not (Get-FriasEdgeSetup) } $true
     )
 }
 #endregion
@@ -5232,6 +5328,11 @@ function Invoke-FriasPlan {
         # os dois mexem no pagefile: o de mover já define tudo
         Write-FriasLog 'Pagefile: "mover para o SSD secundário" e "automático" estão marcados; fico só com o de mover.' info
         $tweaks = @($tweaks | Where-Object Id -ne 'memory.pagefile-auto')
+    }
+    if (($tweaks.Id -contains 'net.ipv6-off') -and ($tweaks.Id -contains 'net.ipv4-preferred')) {
+        # os dois gravam DisabledComponents: desligar o IPv6 já cobre o "preferir IPv4"
+        Write-FriasLog 'IPv6: "desligar" e "preferir IPv4" estão marcados; fico só com o de desligar.' info
+        $tweaks = @($tweaks | Where-Object Id -ne 'net.ipv4-preferred')
     }
     $changesSystem = $tweaks.Count -or @($Plan.bloat.remove).Count -or @($Plan.startup.disable).Count -or $has.basics -or $has.wu -or
         ($Plan.dev.wslconfig -and $Plan.dev.wslconfig.enabled) -or @($Plan.dev.defenderExclusions).Count
@@ -7738,6 +7839,7 @@ function Build-FriasTweaksTab([hashtable]$States) {
             $impColor = @{ 'alto' = '#16A34A'; 'médio' = '#2563EB'; 'baixo' = '#71717A'; 'conforto' = '#9333EA' }[$t.Impact]
             $impText = @{ 'alto' = 'faz diferença'; 'médio' = 'ajuda um pouco'; 'baixo' = 'efeito pequeno'; 'conforto' = 'mais conforto' }[$t.Impact]
             if ($impText) { [void]$title.Children.Add((New-FriasChip $impText $impColor)) }
+            if ($t.Risk) { [void]$title.Children.Add((New-FriasChip 'risco' '#DC2626')) }
             if ($States -and $States[$t.Id]) { [void]$title.Children.Add((New-FriasChip 'já está assim' '#16A34A')) }
             [void]$content.Children.Add($title)
             $d = New-FriasText $t.Desc '#71717A' 12.5; $d.Margin = '0,3,0,0'
@@ -7746,7 +7848,7 @@ function Build-FriasTweaksTab([hashtable]$States) {
             if ($t.ImpactNote) { $extra += Convert-FriasText $t.ImpactNote }
             if ($t.Restart) { $extra += Convert-FriasText $t.Restart }
             if ($t.Admin -and -not $global:FriasCtx.IsAdmin) { $extra += T 'precisa abrir como admin' }
-            if ($extra) { $n = New-FriasText ($extra -join '  ·  ') '#A1A1AA' 12; $n.Margin = '0,3,0,0'; [void]$content.Children.Add($n) }
+            if ($extra) { $n = New-FriasText ($extra -join '  ·  ') $(if ($t.Risk) { '#B91C1C' } else { '#A1A1AA' }) 12; $n.Margin = '0,3,0,0'; [void]$content.Children.Add($n) }
             $cb.Content = $content
             if ($keep.ContainsKey($t.Id)) { $cb.IsChecked = $keep[$t.Id] }
             $cell.Child = $cb

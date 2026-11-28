@@ -1491,6 +1491,7 @@ function Build-FriasTweaksTab([hashtable]$States) {
             $impColor = @{ 'alto' = '#16A34A'; 'médio' = '#2563EB'; 'baixo' = '#71717A'; 'conforto' = '#9333EA' }[$t.Impact]
             $impText = @{ 'alto' = 'faz diferença'; 'médio' = 'ajuda um pouco'; 'baixo' = 'efeito pequeno'; 'conforto' = 'mais conforto' }[$t.Impact]
             if ($impText) { [void]$title.Children.Add((New-FriasChip $impText $impColor)) }
+            if ($t.Risk) { [void]$title.Children.Add((New-FriasChip 'risco' '#DC2626')) }
             if ($States -and $States[$t.Id]) { [void]$title.Children.Add((New-FriasChip 'já está assim' '#16A34A')) }
             [void]$content.Children.Add($title)
             $d = New-FriasText $t.Desc '#71717A' 12.5; $d.Margin = '0,3,0,0'
@@ -1499,7 +1500,7 @@ function Build-FriasTweaksTab([hashtable]$States) {
             if ($t.ImpactNote) { $extra += Convert-FriasText $t.ImpactNote }
             if ($t.Restart) { $extra += Convert-FriasText $t.Restart }
             if ($t.Admin -and -not $global:FriasCtx.IsAdmin) { $extra += T 'precisa abrir como admin' }
-            if ($extra) { $n = New-FriasText ($extra -join '  ·  ') '#A1A1AA' 12; $n.Margin = '0,3,0,0'; [void]$content.Children.Add($n) }
+            if ($extra) { $n = New-FriasText ($extra -join '  ·  ') $(if ($t.Risk) { '#B91C1C' } else { '#A1A1AA' }) 12; $n.Margin = '0,3,0,0'; [void]$content.Children.Add($n) }
             $cb.Content = $content
             if ($keep.ContainsKey($t.Id)) { $cb.IsChecked = $keep[$t.Id] }
             $cell.Child = $cb

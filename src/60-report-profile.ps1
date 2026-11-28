@@ -366,6 +366,11 @@ function Invoke-FriasPlan {
         Write-FriasLog 'Pagefile: "mover para o SSD secundário" e "automático" estão marcados; fico só com o de mover.' info
         $tweaks = @($tweaks | Where-Object Id -ne 'memory.pagefile-auto')
     }
+    if (($tweaks.Id -contains 'net.ipv6-off') -and ($tweaks.Id -contains 'net.ipv4-preferred')) {
+        # os dois gravam DisabledComponents: desligar o IPv6 já cobre o "preferir IPv4"
+        Write-FriasLog 'IPv6: "desligar" e "preferir IPv4" estão marcados; fico só com o de desligar.' info
+        $tweaks = @($tweaks | Where-Object Id -ne 'net.ipv4-preferred')
+    }
     $changesSystem = $tweaks.Count -or @($Plan.bloat.remove).Count -or @($Plan.startup.disable).Count -or $has.basics -or $has.wu -or
         ($Plan.dev.wslconfig -and $Plan.dev.wslconfig.enabled) -or @($Plan.dev.defenderExclusions).Count
 
